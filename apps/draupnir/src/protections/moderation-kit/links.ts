@@ -57,7 +57,13 @@ function parseUrl(url: string, kit: Kit): Parsed {
     rest = rest.slice(scheme[0].length);
   }
   rest = rest.replace(/^[/\\]{2}/, "");
-  const cut = rest.search(/[/?#]/);
+  // A backslash ends the authority, as a browser reads it for web schemes. Other
+  // readers do not agree, so a URL where it is what ends the authority is
+  // refused as a host form rather than judged by the browser reading.
+  const cut = rest.search(/[/\\?#]/);
+  if (cut >= 0 && rest[cut] === "\\") {
+    return { kind: "bad", verdict: "block_host_form" };
+  }
   const authority = cut < 0 ? rest : rest.slice(0, cut);
   const path = (cut < 0 ? "" : rest.slice(cut)).toLowerCase();
   if (authority.includes("@") || authority.startsWith("[")) {
@@ -153,7 +159,8 @@ function isMismatch(visibleText: string, hrefHost: string, kit: Kit): boolean {
     kit
   );
   if (shown.kind !== "ok") {
-    return false;
+    // Fail closed: a visible URL that cannot be read cannot be shown to match.
+    return true;
   }
   const a = shown.host.replace(/^www\./, "");
   const b = hrefHost.replace(/^www\./, "");

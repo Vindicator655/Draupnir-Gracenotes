@@ -90,6 +90,12 @@ export function detect(
       masked[field] = mask(raw, found, settings);
       findings.push(...found);
     }
+    // new_body equal to new_filename is scanned once, as the filename; the body
+    // never carries the raw text. (body equal to filename is pinned raw by the
+    // shared vector t-caption-filename: held as NEEDS_DECISION.)
+    if (texts.skip.includes("new_body") && masked.new_filename !== undefined) {
+      masked.new_body = masked.new_filename;
+    }
     return {
       findings,
       masked,

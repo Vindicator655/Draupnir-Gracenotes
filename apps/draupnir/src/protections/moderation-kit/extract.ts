@@ -205,7 +205,7 @@ export function parseFormatted(html: string): {
     )) {
       const src = el.getAttribute("src") ?? "";
       const at = bounds(el, "src");
-      if (at !== null && !src.startsWith("mxc:")) {
+      if (at !== null && (at.ambiguous || !src.startsWith("mxc:"))) {
         result.images.push({ src, ...at });
       }
     }
