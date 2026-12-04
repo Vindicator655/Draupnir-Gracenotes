@@ -13,42 +13,52 @@ import { FeedLookup } from "./types";
 export class FileFeedLookup implements FeedLookup {
   private hosts = new Set<string>();
   private urls = new Set<string>();
+  /** The mtime of the last file that was read successfully. */
   private modified: number | null = null;
-  private loadedAt = 0;
+  /** True after a failed read: the old sets are kept but the feed counts as stale. */
+  private failed = false;
 
   constructor(private readonly filePath: string) {
     this.refresh();
   }
 
-  /** Reloads when the file's modification time changed (or the file went away). */
+  /**
+   * Reloads when the file's modification time changed. A failed read keeps the
+   * previous sets, does not move `modified`, and makes `ageHours` Infinity so
+   * the caller's stale path runs. The file is opened once and read through that
+   * handle, so a file replaced by rename is read whole.
+   */
   public refresh(): void {
-    let mtime: number | null;
     try {
-      mtime = fs.statSync(this.filePath).mtimeMs;
-    } catch {
-      mtime = null;
-    }
-    if (mtime === this.modified && this.loadedAt !== 0) {
-      return;
-    }
-    this.modified = mtime;
-    this.loadedAt = Date.now();
-    this.hosts = new Set();
-    this.urls = new Set();
-    if (mtime === null) {
-      return;
-    }
-    try {
-      for (const raw of fs.readFileSync(this.filePath, "utf8").split("\n")) {
+      if (this.modified !== null && !this.failed) {
+        if (fs.statSync(this.filePath).mtimeMs === this.modified) {
+          return;
+        }
+      }
+      const fd = fs.openSync(this.filePath, "r");
+      let text: string;
+      let mtime: number;
+      try {
+        mtime = fs.fstatSync(fd).mtimeMs;
+        text = fs.readFileSync(fd, "utf8");
+      } finally {
+        fs.closeSync(fd);
+      }
+      const hosts = new Set<string>();
+      const urls = new Set<string>();
+      for (const raw of text.split("\n")) {
         const line = raw.trim().toLowerCase();
         if (line === "" || line.startsWith("#")) {
           continue;
         }
-        (line.includes("/") ? this.urls : this.hosts).add(line);
+        (line.includes("/") ? urls : hosts).add(line);
       }
+      this.hosts = hosts;
+      this.urls = urls;
+      this.modified = mtime;
+      this.failed = false;
     } catch {
-      this.hosts = new Set();
-      this.urls = new Set();
+      this.failed = true;
     }
   }
 
@@ -61,7 +71,7 @@ export class FileFeedLookup implements FeedLookup {
   }
 
   public ageHours(): number {
-    return this.modified === null
+    return this.modified === null || this.failed
       ? Infinity
       : (Date.now() - this.modified) / 3_600_000;
   }

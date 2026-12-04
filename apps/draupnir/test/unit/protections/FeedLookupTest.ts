@@ -62,4 +62,42 @@ describe("FeedLookupTest", function () {
     );
     expect(feed.hasHost("host-10.example-malware.test")).toBe(true);
   });
+  it("a read error keeps the previous sets and reports the feed as stale", function () {
+    const file = tmp("a.example\n");
+    const feed = new FileFeedLookup(file);
+    expect(feed.ageHours()).toBeLessThan(1);
+    fs.rmSync(file);
+    fs.mkdirSync(file); // reading a directory fails
+    const bumped = new Date(Date.now() + 5000);
+    fs.utimesSync(file, bumped, bumped);
+    feed.refresh();
+    expect(feed.hasHost("a.example")).toBe(true);
+    expect(feed.ageHours()).toBe(Infinity);
+  });
+  it("modified only moves after a successful read: a repaired file with the same time is read again", function () {
+    const file = tmp("a.example\n");
+    const feed = new FileFeedLookup(file);
+    fs.rmSync(file);
+    fs.mkdirSync(file);
+    const bumped = new Date(Date.now() + 5000);
+    fs.utimesSync(file, bumped, bumped);
+    feed.refresh(); // fails
+    fs.rmdirSync(file);
+    fs.writeFileSync(file, "c.example\n");
+    feed.refresh();
+    expect(feed.hasHost("c.example")).toBe(true);
+    expect(feed.ageHours()).toBeLessThan(1);
+  });
+  it("a file replaced by rename is read whole", function () {
+    const file = tmp("a.example\n");
+    const feed = new FileFeedLookup(file);
+    const next = `${file}.new`;
+    fs.writeFileSync(next, "b.example\n");
+    const later = new Date(Date.now() + 5000);
+    fs.utimesSync(next, later, later);
+    fs.renameSync(next, file);
+    feed.refresh();
+    expect(feed.hasHost("b.example")).toBe(true);
+    expect(feed.hasHost("a.example")).toBe(false);
+  });
 });
