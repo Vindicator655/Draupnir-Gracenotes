@@ -159,7 +159,7 @@ export class LinkScanProtection
   }
 
   handleProtectionDisable(): void {
-    // nothing to stop yet; the weekly summary timer is cleared here
+    this.runtime.summary?.stop();
   }
 }
 
@@ -187,6 +187,7 @@ describeProtection<
     settings
   ) => {
     const shared = moderationSharedFor(draupnir);
+    shared.summary.start();
     return allocateProtection(
       lifetime,
       new LinkScanProtection(
@@ -200,6 +201,7 @@ describeProtection<
           roomMessageSender: draupnir.clientPlatform.toRoomMessageSender(),
           hitLog: shared.hitLog,
           handled: shared.handled,
+          summary: shared.summary,
           log: moderationLog,
         }
       )

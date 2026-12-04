@@ -8,10 +8,15 @@ import { Logger } from "@the-draupnir-project/matrix-protection-suite";
 import { Draupnir } from "../../Draupnir";
 import { HandledEvents } from "./HandledEvents";
 import { HitLog } from "./HitLog";
+import { WeeklySummary } from "./WeeklySummary";
 
 const log = new Logger("Moderation");
 
-export type ModerationShared = { hitLog: HitLog; handled: HandledEvents };
+export type ModerationShared = {
+  hitLog: HitLog;
+  handled: HandledEvents;
+  summary: WeeklySummary;
+};
 
 const shared = new WeakMap<Draupnir, ModerationShared>();
 
@@ -19,21 +24,36 @@ const shared = new WeakMap<Draupnir, ModerationShared>();
 export function moderationSharedFor(draupnir: Draupnir): ModerationShared {
   let existing = shared.get(draupnir);
   if (existing === undefined) {
+    const hitLog = new HitLog(
+      async (line) =>
+        draupnir.managementRoomOutput.logMessage(
+          LogLevel.INFO,
+          "Moderation",
+          line
+        ),
+      path.join(draupnir.config.dataPath, "moderation-counts.json"),
+      () => new Date(),
+      (message) => {
+        log.error(message);
+      }
+    );
     existing = {
-      hitLog: new HitLog(
-        async (line) =>
+      hitLog,
+      handled: new HandledEvents(),
+      summary: new WeeklySummary(
+        hitLog,
+        async (text) =>
           draupnir.managementRoomOutput.logMessage(
             LogLevel.INFO,
             "Moderation",
-            line
+            text
           ),
-        path.join(draupnir.config.dataPath, "moderation-counts.json"),
         () => new Date(),
+        undefined,
         (message) => {
           log.error(message);
         }
       ),
-      handled: new HandledEvents(),
     };
     shared.set(draupnir, existing);
   }

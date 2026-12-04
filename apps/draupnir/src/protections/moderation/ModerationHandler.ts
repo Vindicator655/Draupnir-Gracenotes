@@ -23,6 +23,7 @@ import {
 import { buildExtracted } from "../moderation-kit/extract";
 import { HandledEvents } from "./HandledEvents";
 import { HitLog, ModerationMode } from "./HitLog";
+import { WeeklySummary } from "./WeeklySummary";
 import {
   Judgement,
   ModerationScope,
@@ -46,6 +47,8 @@ export type ModerationRuntime = {
   roomMessageSender: RoomMessageSender;
   hitLog: HitLog;
   handled: HandledEvents;
+  /** The shared weekly summary; started by the factory, stopped on disable. */
+  summary?: WeeklySummary | undefined;
   feeds: () => FeedLookup | null;
   log: { error(...args: unknown[]): void };
   /** Test hook only. */

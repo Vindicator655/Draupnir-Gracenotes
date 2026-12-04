@@ -92,7 +92,7 @@ export class ContactInfoRedaction
     capabilities: ContactInfoRedactionCapabilities,
     protectedRoomsSet: ProtectedRoomsSet,
     settings: ContactInfoRedactionSettings,
-    runtime: Omit<
+    private readonly runtime: Omit<
       ModerationRuntime,
       "protection" | "scope" | "selfUserID" | "eventConsequences" | "feeds"
     >
@@ -132,7 +132,7 @@ export class ContactInfoRedaction
   }
 
   handleProtectionDisable(): void {
-    // nothing to stop yet; the weekly summary timer is cleared here
+    this.runtime.summary?.stop();
   }
 }
 
@@ -160,6 +160,7 @@ describeProtection<
     settings
   ) => {
     const shared = moderationSharedFor(draupnir);
+    shared.summary.start();
     const sender: RoomMessageSender =
       draupnir.clientPlatform.toRoomMessageSender();
     return allocateProtection(
@@ -175,6 +176,7 @@ describeProtection<
           roomMessageSender: sender,
           hitLog: shared.hitLog,
           handled: shared.handled,
+          summary: shared.summary,
           log: moderationLog,
         }
       )
