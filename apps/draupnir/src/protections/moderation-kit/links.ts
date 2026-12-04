@@ -57,7 +57,7 @@ function parseUrl(url: string, kit: Kit): Parsed {
     rest = rest.slice(scheme[0].length);
   }
   rest = rest.replace(/^[/\\]{2}/, "");
-  const cut = rest.search(/[/\\?#]/);
+  const cut = rest.search(/[/?#]/);
   const authority = cut < 0 ? rest : rest.slice(0, cut);
   const path = (cut < 0 ? "" : rest.slice(cut)).toLowerCase();
   if (authority.includes("@") || authority.startsWith("[")) {
@@ -74,6 +74,8 @@ function parseUrl(url: string, kit: Kit): Parsed {
     return { kind: "bad", verdict: "block_host_form" };
   }
   if (
+    !/^[a-z0-9.-]+$/.test(host) ||
+    (port !== undefined && !/^\d*$/.test(port)) ||
     host === "" ||
     /^\d+(?:\.\d+){0,3}$/.test(host) ||
     /^0x[0-9a-f]+$/.test(host) ||
