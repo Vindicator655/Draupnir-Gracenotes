@@ -20,6 +20,7 @@ import "./FirstMessageIsImage";
 import "./HomeserverUserPolicyApplication/HomeserverUserPolicyProtection";
 import "./InvalidEventProtection";
 import "./JoinWaveShortCircuit";
+import "./LinkScanProtection";
 import "./RedactionSynchronisation";
 import "./MembershipChangeProtection";
 import "./MentionLimitProtection";
