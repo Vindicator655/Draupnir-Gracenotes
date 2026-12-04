@@ -127,4 +127,13 @@ describe("ModerationLinksTest", function () {
   it("www hosts are found with any ending", function () {
     expect(spans("see www.example.zz now")).toEqual(["www.example.zz"]);
   });
+  it("trimming a long run of trailing punctuation is linear time", function () {
+    for (const tail of [")", ".", ").", "(", "),"]) {
+      const text = "see https://example.org/x" + tail.repeat(100_000);
+      const started = Date.now();
+      const found = spans(text);
+      expect(Date.now() - started).toBeLessThan(200);
+      expect(found).toHaveLength(1);
+    }
+  });
 });

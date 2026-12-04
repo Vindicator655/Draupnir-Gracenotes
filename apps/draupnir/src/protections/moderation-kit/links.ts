@@ -201,7 +201,16 @@ export function findLinksInText(shadow: string, kit: Kit): Span[] {
   patterns.forEach((pattern, index) => {
     for (const m of shadow.matchAll(pattern)) {
       let end = m.index + m[0].length;
-      while (end > m.index && trimmable(shadow, m.index, end)) {
+      // Count the parentheses once and decrement while trimming: linear time.
+      const open = m[0].split("(").length - 1;
+      let close = m[0].split(")").length - 1;
+      while (end > m.index && TRAILING.has(shadow[end - 1] as string)) {
+        if (shadow[end - 1] === ")") {
+          if (close <= open) {
+            break;
+          }
+          close--;
+        }
         end--;
       }
       const span = { start: table[m.index] ?? 0, end: table[end] ?? 0 };
@@ -215,16 +224,4 @@ export function findLinksInText(shadow: string, kit: Kit): Span[] {
     }
   });
   return spans.sort((a, b) => a.start - b.start);
-}
-
-function trimmable(text: string, from: number, end: number): boolean {
-  const last = text[end - 1] as string;
-  if (!TRAILING.has(last)) {
-    return false;
-  }
-  if (last === ")") {
-    const body = text.slice(from, end);
-    return body.split(")").length > body.split("(").length;
-  }
-  return true;
 }
