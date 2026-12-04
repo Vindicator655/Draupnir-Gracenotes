@@ -27,6 +27,8 @@ export type Recorder = {
     reason: string;
   }[];
   messages: string[];
+  /** The whole content of every message sent. */
+  contents: Record<string, unknown>[];
   lines: string[];
   errors: string[];
   failRedaction: boolean;
@@ -44,6 +46,7 @@ export function makeRecorder(): Recorder {
   const r = {
     redactions: [],
     messages: [],
+    contents: [],
     lines: [],
     errors: [],
     failRedaction: false,
@@ -73,6 +76,7 @@ export function makeRecorder(): Recorder {
   r.sender = {
     sendMessage: async (_roomID: StringRoomID, content: unknown) => {
       r.messages.push((content as { body: string }).body);
+      r.contents.push(content as Record<string, unknown>);
       return Ok("$sent" as StringEventID);
     },
   } as unknown as RoomMessageSender;

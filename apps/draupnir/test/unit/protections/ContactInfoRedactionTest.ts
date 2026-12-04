@@ -116,6 +116,36 @@ describe("ContactInfoRedactionTest", function () {
       expect(rec.messages[1]).toBe(expected);
     }
   });
+  it("every notice and repost carries an empty m.mentions so no ping rule applies", async function () {
+    const rec = makeRecorder();
+    await build(rec, { mode: "redact_and_repost" }).handleEvent(
+      messageEvent(PHONE)
+    );
+    expect(rec.contents).toHaveLength(2);
+    for (const content of rec.contents) {
+      expect(content["m.mentions"]).toEqual({});
+    }
+  });
+  it("a Matrix id in the reposted text is broken so it cannot ping", async function () {
+    const rec = makeRecorder();
+    await build(rec, { mode: "redact_and_repost" }).handleEvent(
+      messageEvent({ body: "hello @user:example.org call 9876543210" })
+    );
+    const repost = rec.messages[1] ?? "";
+    expect(repost).toContain("wrote:");
+    expect(repost).not.toContain("@user:example.org");
+    expect(repost.replace(/\u200b/g, "")).toContain("@user:example.org");
+  });
+  it("@room in the reposted text never reaches the room as a ping", async function () {
+    const rec = makeRecorder();
+    await build(rec, { mode: "redact_and_repost" }).handleEvent(
+      messageEvent({ body: "attention @room call 9876543210" })
+    );
+    expect(rec.messages.join("\n")).not.toContain("@room");
+    for (const content of rec.contents) {
+      expect(content["m.mentions"]).toEqual({});
+    }
+  });
   it("the final repost string is judged: if anything is still found the repost is skipped and one counts-only line is logged", async function () {
     const rec = makeRecorder();
     await build(rec, { mode: "redact_and_repost" }).handleEvent(

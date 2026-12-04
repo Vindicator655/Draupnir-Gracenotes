@@ -121,6 +121,9 @@ export class ModerationHandler {
       const sent = await rt.roomMessageSender.sendMessage(roomID, {
         msgtype: "m.notice",
         body,
+        // An explicit empty m.mentions switches the legacy body-matching push
+        // rules off, so nothing in a notice can ping anyone.
+        "m.mentions": {},
       });
       if (isError(sent)) {
         rt.log.error("A notice could not be sent");
@@ -133,7 +136,7 @@ export class ModerationHandler {
         rt.log.error("A message was removed but not posted again");
         return;
       }
-      await send(repost);
+      await send(defang(repost));
     }
   }
 
@@ -159,4 +162,12 @@ export class ModerationHandler {
     const check = detect(buildExtracted({ body: final }), this.options);
     return check.failed || check.findings.length > 0 ? null : final;
   }
+}
+
+/**
+ * A zero-width space after every "@" so reposted text cannot become a mention
+ * token (@room, @user:server) in a message the bot authors.
+ */
+function defang(text: string): string {
+  return text.replaceAll("@", "@\u200b");
 }
