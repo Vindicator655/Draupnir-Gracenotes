@@ -1,0 +1,43 @@
+# Copyright 2026 Gracenotes
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# The deploy tool reads this file from the repo root. The resource tracks main, so
+# pulling upstream into main is a deploy: do it deliberately.
+# No ports, no labels, no shared proxy network: the bot only dials out to the
+# homeserver. network: host on the build lets the dependency install reach
+# the registry.
+services:
+  draupnir:
+    image: draupnir-gracenotes:local
+    build:
+      context: .
+      dockerfile: Dockerfile.gracenotes
+      network: host
+    command: ["bot"]
+    restart: unless-stopped
+    mem_limit: 384m
+    memswap_limit: 384m
+    volumes:
+      - draupnir-data:/data
+    environment:
+      NODE_CONFIG_DIR: /gracenotes-config
+      DRAUPNIR_ACCESS_TOKEN: ${DRAUPNIR_ACCESS_TOKEN}
+      DRAUPNIR_MANAGEMENT_ROOM: ${DRAUPNIR_MANAGEMENT_ROOM}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:8080/healthz",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 180s
+
+volumes:
+  draupnir-data:

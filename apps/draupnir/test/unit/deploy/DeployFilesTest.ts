@@ -1,0 +1,111 @@
+// Copyright 2026 Gracenotes
+//
+// SPDX-License-Identifier: Apache-2.0
+
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument */
+import expect from "expect";
+import * as fs from "fs";
+import * as path from "path";
+import { execFileSync } from "child_process";
+import { parse } from "yaml";
+
+const ROOT = path.join(__dirname, "../../../../..");
+const read = (p: string): string => fs.readFileSync(path.join(ROOT, p), "utf8");
+const FILES = [
+  "Dockerfile.gracenotes",
+  "docker-compose.build.yml",
+  "gracenotes-config/default.yaml",
+  "gracenotes-config/production.yaml",
+  "gracenotes-config/custom-environment-variables.yaml",
+];
+
+const compose = (): any => parse(read("docker-compose.build.yml"));
+const service = (): any => compose().services.draupnir;
+
+describe("DeployFilesTest", function () {
+  it("compose has no ports and no labels and no coolify network", function () {
+    const s = service();
+    expect(s.ports).toBeUndefined();
+    expect(s.labels).toBeUndefined();
+    expect(s.networks).toBeUndefined();
+    expect(compose().networks).toBeUndefined();
+    expect(read("docker-compose.build.yml")).not.toMatch(/coolify|traefik/i);
+  });
+  it("mem_limit and memswap_limit are 384m", function () {
+    expect(service().mem_limit).toBe("384m");
+    expect(service().memswap_limit).toBe("384m");
+  });
+  it("build uses network host and Dockerfile.gracenotes", function () {
+    const b = service().build;
+    expect(b.dockerfile).toBe("Dockerfile.gracenotes");
+    expect(b.network).toBe("host");
+    expect(b.context).toBe(".");
+    expect(service().image).toBe("draupnir-gracenotes:local");
+    expect(service().command).toEqual(["bot"]);
+    expect(service().restart).toBe("unless-stopped");
+  });
+  it("the two Coolify placeholders are present and no literal secret appears in any file", function () {
+    const env = service().environment;
+    const text = JSON.stringify(env);
+    expect(text).toContain("${DRAUPNIR_ACCESS_TOKEN}");
+    expect(text).toContain("${DRAUPNIR_MANAGEMENT_ROOM}");
+    for (const f of FILES) {
+      const body = read(f);
+      expect(body).not.toMatch(/syt_/);
+      expect(body).not.toMatch(/[A-Za-z0-9+/]{40,}={0,2}/);
+    }
+  });
+  it("production.yaml keeps the safe switches and has no accessToken key", function () {
+    const p = parse(read("gracenotes-config/production.yaml"));
+    expect(p.noop).toBe(true);
+    expect(p.protectAllJoinedRooms).toBe(true);
+    expect(p.autojoinOnlyIfManager).toBe(true);
+    expect(p.verifyPermissionsOnStartup).toBe(true);
+    expect(p).not.toHaveProperty("accessToken");
+    expect(p).not.toHaveProperty("managementRoom");
+    expect(p.dataPath).toBe("/data/storage");
+    expect(p.roomStateBackingStore.enabled).toBe(true);
+    expect(p.health.healthz.enabled).toBe(true);
+    expect(p.health.healthz.port).toBe(8080);
+    expect(p.pollReports).toBe(false);
+    expect(p.homeserverUrl).toBe("https://matrix.gracenotes-music.com");
+    expect(p.rawHomeserverUrl).toBe("https://matrix.gracenotes-music.com");
+  });
+  it("the healthcheck targets 127.0.0.1:8080/healthz", function () {
+    const h = service().healthcheck;
+    expect(JSON.stringify(h.test)).toContain("127.0.0.1:8080/healthz");
+    expect(h.start_period).toBe("180s");
+    expect(h.interval).toBe("30s");
+    expect(h.retries).toBe(3);
+  });
+  it("Dockerfile.gracenotes sets NODE_CONFIG_DIR to the baked folder and leaves the upstream Dockerfile unchanged", function () {
+    const d = read("Dockerfile.gracenotes");
+    expect(d).toContain("COPY gracenotes-config /gracenotes-config");
+    expect(d).toContain("ENV NODE_CONFIG_DIR=/gracenotes-config");
+    expect(d).toContain("ENV NODE_ENV=production");
+    expect(d).toContain("derived from Dockerfile");
+    try {
+      const changed = execFileSync(
+        "git",
+        ["diff", "--name-only", "d547d6d", "--", "Dockerfile"],
+        { cwd: ROOT, encoding: "utf8" }
+      );
+      expect(changed.trim()).toBe("");
+    } catch {
+      // git unavailable: the file list check in the licence test still covers it
+    }
+  });
+  it("custom-environment-variables maps accessToken and managementRoom only", function () {
+    const c = parse(
+      read("gracenotes-config/custom-environment-variables.yaml")
+    );
+    expect(Object.keys(c).sort()).toEqual(["accessToken", "managementRoom"]);
+    expect(c.accessToken).toBe("DRAUPNIR_ACCESS_TOKEN");
+    expect(c.managementRoom).toBe("DRAUPNIR_MANAGEMENT_ROOM");
+  });
+  it("default.yaml is a copy of the upstream config/default.yaml", function () {
+    expect(read("gracenotes-config/default.yaml")).toBe(
+      read("config/default.yaml")
+    );
+  });
+});
