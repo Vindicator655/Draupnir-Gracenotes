@@ -1,0 +1,244 @@
+// Copyright 2026 Gracenotes
+//
+// SPDX-License-Identifier: Apache-2.0
+
+import { Extracted, parseFormatted } from "./extract";
+import { findHandles } from "./handles";
+import { kit } from "./kit";
+import { findLinksInText, judgeUrl, JudgeContext, Verdict } from "./links";
+import { normalise } from "./normalise";
+import { findPhones } from "./phones";
+import {
+  DetectSettings,
+  FeedLookup,
+  Field,
+  FIELDS,
+  Finding,
+  FindingKind,
+  Span,
+} from "./types";
+import { MAX_FIELD_LENGTH } from "./extract";
+
+export * from "./types";
+export { kit } from "./kit";
+
+export type DetectResult = {
+  findings: Finding[];
+  /** Every field that was given, masked where it had findings. */
+  masked: Partial<Record<Field, string>>;
+  kinds: FindingKind[];
+  truncated: boolean;
+  /** A formatted body had too many tags or could not be parsed (counted, never thrown). */
+  parseFailed: boolean;
+  failed: boolean;
+};
+
+/** Test hook: called once per scanned field, so a test can inject a throwing rule. */
+export type DetectHooks = { beforeRules?: (field: Field) => void };
+
+const VERDICT_KIND: Record<Exclude<Verdict, "allow">, FindingKind> = {
+  block_social: "social_link",
+  block_shortener: "shortener",
+  block_feed: "feed",
+  block_unknown: "unknown_link",
+  block_mismatch: "mismatch",
+  block_scheme: "scheme",
+  block_host_form: "host_form",
+};
+
+const CONTACT_KINDS: FindingKind[] = ["phone", "handle", "social_link"];
+
+/**
+ * Runs the whole kit over the extracted texts. Never throws: any internal error
+ * returns no findings and `failed: true` (fail open, the message is let through).
+ */
+export function detect(
+  texts: Extracted,
+  settings: DetectSettings,
+  feeds: FeedLookup | null = null,
+  hooks?: DetectHooks
+): DetectResult {
+  const masked: Partial<Record<Field, string>> = { ...texts.fields };
+  try {
+    const ctx: JudgeContext = {
+      allowHosts: settings.allowHosts,
+      blockHosts: settings.blockHosts,
+      policy: settings.policy,
+      blockShorteners: settings.blockShorteners,
+      feeds,
+    };
+    const findings: Finding[] = [];
+    let truncated = texts.truncated;
+    let parseFailed = false;
+    for (const field of FIELDS) {
+      const raw = texts.fields[field];
+      if (raw === undefined || texts.skip.includes(field)) {
+        continue;
+      }
+      const text =
+        raw.length > MAX_FIELD_LENGTH ? raw.slice(0, MAX_FIELD_LENGTH) : raw;
+      truncated = truncated || text.length < raw.length;
+      hooks?.beforeRules?.(field);
+      let found: Finding[];
+      if (field.endsWith("formatted_body")) {
+        const scanned = scanFormatted(text, field, settings, ctx);
+        parseFailed = parseFailed || scanned.parseFailed;
+        found = resolve(scanned.findings);
+      } else {
+        found = resolve(scanText(text, field, settings, ctx));
+      }
+      masked[field] = mask(raw, found, settings);
+      findings.push(...found);
+    }
+    return {
+      findings,
+      masked,
+      kinds: findings.map((f) => f.kind),
+      truncated,
+      parseFailed,
+      failed: false,
+    };
+  } catch {
+    return {
+      findings: [],
+      masked: { ...texts.fields },
+      kinds: [],
+      truncated: false,
+      parseFailed: false,
+      failed: true,
+    };
+  }
+}
+
+function enabled(kind: FindingKind, settings: DetectSettings): boolean {
+  switch (kind) {
+    case "phone":
+    case "phone_suspect":
+      return settings.detectPhones;
+    case "handle":
+    case "handle_suspect":
+      return settings.detectHandles;
+    case "social_link":
+      return settings.detectSocialLinks;
+    default:
+      return true;
+  }
+}
+
+function scanText(
+  text: string,
+  field: Field,
+  settings: DetectSettings,
+  ctx: JudgeContext
+): Finding[] {
+  const { shadow, map } = normalise(text, kit);
+  const chars = Array.from(shadow);
+  const shadowFindings: Finding[] = [];
+  const allowed: Span[] = [];
+  const urls: Span[] = [];
+  for (const span of findLinksInText(shadow, kit)) {
+    urls.push(span);
+    const verdict = judgeUrl(
+      chars.slice(span.start, span.end).join(""),
+      undefined,
+      kit,
+      ctx
+    );
+    if (verdict === "allow") {
+      allowed.push(span);
+    } else {
+      shadowFindings.push({ kind: VERDICT_KIND[verdict], ...span, field });
+    }
+  }
+  shadowFindings.push(
+    ...findPhones(shadow, kit, settings, allowed),
+    ...findHandles(shadow, kit, settings, urls)
+  );
+  return shadowFindings
+    .filter((f) => enabled(f.kind, settings))
+    .map((f) => ({
+      kind: f.kind,
+      start: map[f.start] ?? 0,
+      end: (map[f.end - 1] ?? 0) + 1,
+      field,
+    }));
+}
+
+function scanFormatted(
+  html: string,
+  field: Field,
+  settings: DetectSettings,
+  ctx: JudgeContext
+): { findings: Finding[]; parseFailed: boolean } {
+  const { anchors, images, parseFailed } = parseFormatted(html);
+  const targets = [
+    ...anchors.map((a) => ({
+      url: a.href,
+      text: a.text as string | undefined,
+      start: a.start,
+      end: a.end,
+    })),
+    ...images.map((i) => ({
+      url: i.src,
+      text: undefined,
+      start: i.start,
+      end: i.end,
+    })),
+  ];
+  const out: Finding[] = [];
+  for (const t of targets) {
+    if (/^\s*(?:mailto|tel):/i.test(t.url)) {
+      continue; // ponytail: contact hrefs are not judged here; the visible text is in body
+    }
+    const verdict = judgeUrl(t.url, t.text, kit, ctx);
+    if (verdict !== "allow") {
+      out.push({
+        kind: VERDICT_KIND[verdict],
+        start: t.start,
+        end: t.end,
+        field,
+      });
+    }
+  }
+  return {
+    findings: out.filter((f) => enabled(f.kind, settings)),
+    parseFailed,
+  };
+}
+
+/** Sorted by start, the longer wins; a finding overlapping a kept one is dropped. */
+function resolve(findings: Finding[]): Finding[] {
+  const sorted = [...findings].sort(
+    (a, b) => a.start - b.start || b.end - a.end
+  );
+  const out: Finding[] = [];
+  for (const f of sorted) {
+    const last = out[out.length - 1];
+    if (last === undefined || f.start >= last.end) {
+      out.push(f);
+    }
+  }
+  return out;
+}
+
+function mask(
+  text: string,
+  findings: Finding[],
+  settings: DetectSettings
+): string {
+  const chars = Array.from(text);
+  for (const f of [...findings].reverse()) {
+    if (
+      f.kind === "handle_suspect" ||
+      (f.kind === "phone_suspect" && !settings.strictNumbers)
+    ) {
+      continue;
+    }
+    const placeholder =
+      CONTACT_KINDS.includes(f.kind) || f.kind === "phone_suspect"
+        ? kit.contact_placeholder
+        : kit.link_placeholder;
+    chars.splice(f.start, f.end - f.start, placeholder);
+  }
+  return chars.join("");
+}
