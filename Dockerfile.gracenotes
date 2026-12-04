@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Gracenotes image: derived from Dockerfile (Apache-2.0, modified). Identical
-# except the final stage bakes gracenotes-config and points NODE_CONFIG_DIR at
-# it. Kept as a new file so upstream syncs never conflict with Dockerfile.
+# except the final stage bakes gracenotes-config and starts through its
+# entrypoint.sh, which writes the config file from two environment values.
+# Kept as a new file so upstream syncs never conflict with Dockerfile.
 
 # Copyright 2024 Gnuxie <Gnuxie@protonmail.com>
 # Copyright 2019 The Matrix.org Foundation C.I.C.
@@ -45,10 +46,9 @@ COPY --from=build-stage /tmp/src/draupnir-entrypoint.sh /
 
 ENV NODE_ENV=production
 COPY gracenotes-config /gracenotes-config
-ENV NODE_CONFIG_DIR=/gracenotes-config
 # Set SQLite's temporary directory. See #746 for context.
 ENV SQLITE_TMPDIR=/data
 
 CMD ["bot"]
-ENTRYPOINT ["./draupnir-entrypoint.sh"]
+ENTRYPOINT ["sh", "/gracenotes-config/entrypoint.sh"]
 VOLUME ["/data"]

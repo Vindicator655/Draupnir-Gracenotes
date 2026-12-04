@@ -21,7 +21,6 @@ services:
     volumes:
       - draupnir-data:/data
     environment:
-      NODE_CONFIG_DIR: /gracenotes-config
       DRAUPNIR_ACCESS_TOKEN: ${DRAUPNIR_ACCESS_TOKEN}
       DRAUPNIR_MANAGEMENT_ROOM: ${DRAUPNIR_MANAGEMENT_ROOM}
     healthcheck:

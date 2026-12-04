@@ -6,7 +6,8 @@
 import expect from "expect";
 import * as fs from "fs";
 import * as path from "path";
-import { execFileSync } from "child_process";
+import { execFileSync, spawnSync } from "child_process";
+import * as os from "os";
 import { parse } from "yaml";
 
 const ROOT = path.join(__dirname, "../../../../..");
@@ -14,9 +15,8 @@ const read = (p: string): string => fs.readFileSync(path.join(ROOT, p), "utf8");
 const FILES = [
   "Dockerfile.gracenotes",
   "docker-compose.build.yml",
-  "gracenotes-config/default.yaml",
   "gracenotes-config/production.yaml",
-  "gracenotes-config/custom-environment-variables.yaml",
+  "gracenotes-config/entrypoint.sh",
 ];
 
 const compose = (): any => parse(read("docker-compose.build.yml"));
@@ -78,10 +78,13 @@ describe("DeployFilesTest", function () {
     expect(h.interval).toBe("30s");
     expect(h.retries).toBe(3);
   });
-  it("Dockerfile.gracenotes sets NODE_CONFIG_DIR to the baked folder and leaves the upstream Dockerfile unchanged", function () {
+  it("Dockerfile.gracenotes bakes the config folder, starts through the wrapper, and leaves the upstream Dockerfile unchanged", function () {
     const d = read("Dockerfile.gracenotes");
     expect(d).toContain("COPY gracenotes-config /gracenotes-config");
-    expect(d).toContain("ENV NODE_CONFIG_DIR=/gracenotes-config");
+    expect(d).toContain(
+      'ENTRYPOINT ["sh", "/gracenotes-config/entrypoint.sh"]'
+    );
+    expect(d).not.toContain("NODE_CONFIG_DIR");
     expect(d).toContain("ENV NODE_ENV=production");
     expect(d).toContain("derived from Dockerfile");
     try {
@@ -95,17 +98,62 @@ describe("DeployFilesTest", function () {
       // git unavailable: the file list check in the licence test still covers it
     }
   });
-  it("custom-environment-variables maps accessToken and managementRoom only", function () {
-    const c = parse(
-      read("gracenotes-config/custom-environment-variables.yaml")
-    );
-    expect(Object.keys(c).sort()).toEqual(["accessToken", "managementRoom"]);
-    expect(c.accessToken).toBe("DRAUPNIR_ACCESS_TOKEN");
-    expect(c.managementRoom).toBe("DRAUPNIR_MANAGEMENT_ROOM");
-  });
-  it("default.yaml is a copy of the upstream config/default.yaml", function () {
-    expect(read("gracenotes-config/default.yaml")).toBe(
-      read("config/default.yaml")
-    );
+  describe("entrypoint.sh", function () {
+    const script = path.join(ROOT, "gracenotes-config/entrypoint.sh");
+    const TOKEN = "syt_ZXhhbXBsZQ_abcDEF123_0xyz";
+    const ROOM = "!abcDEF:example.org";
+    function run(env: Record<string, string>) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gn-entry-"));
+      const out = path.join(dir, "config.yaml");
+      const r = spawnSync("sh", [script, "bot"], {
+        env: {
+          PATH: process.env.PATH ?? "",
+          GN_RENDER_ONLY: "1",
+          GN_BASE_CONFIG: path.join(ROOT, "gracenotes-config/production.yaml"),
+          GN_CONFIG_OUT: out,
+          ...env,
+        },
+        encoding: "utf8",
+      });
+      return { r, out, dir };
+    }
+    it("writes the baked file plus the token and the management room, readable only by its owner", function () {
+      const { r, out } = run({
+        DRAUPNIR_ACCESS_TOKEN: TOKEN,
+        DRAUPNIR_MANAGEMENT_ROOM: ROOM,
+      });
+      expect(r.status).toBe(0);
+      const written = parse(fs.readFileSync(out, "utf8"));
+      expect(written.accessToken).toBe(TOKEN);
+      expect(written.managementRoom).toBe(ROOM);
+      expect(written.noop).toBe(true);
+      expect(fs.statSync(out).mode & 0o777).toBe(0o600);
+    });
+    it("never prints the token", function () {
+      const { r } = run({
+        DRAUPNIR_ACCESS_TOKEN: TOKEN,
+        DRAUPNIR_MANAGEMENT_ROOM: ROOM,
+      });
+      expect(r.stdout + r.stderr).not.toContain(TOKEN);
+    });
+    it("refuses when either setting is missing, naming it", function () {
+      const a = run({ DRAUPNIR_MANAGEMENT_ROOM: ROOM });
+      expect(a.r.status).not.toBe(0);
+      expect(a.r.stderr).toContain("DRAUPNIR_ACCESS_TOKEN");
+      const b = run({ DRAUPNIR_ACCESS_TOKEN: TOKEN });
+      expect(b.r.status).not.toBe(0);
+      expect(b.r.stderr).toContain("DRAUPNIR_MANAGEMENT_ROOM");
+    });
+    it("refuses a value that could change the YAML (quote, newline, space)", function () {
+      for (const bad of ['a"b', "a\nnoop: false", "a b"]) {
+        const { r, out } = run({
+          DRAUPNIR_ACCESS_TOKEN: bad,
+          DRAUPNIR_MANAGEMENT_ROOM: ROOM,
+        });
+        expect(r.status).not.toBe(0);
+        expect(fs.existsSync(out)).toBe(false);
+        expect(r.stderr).not.toContain("noop");
+      }
+    });
   });
 });
