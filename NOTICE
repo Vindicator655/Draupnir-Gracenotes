@@ -2,6 +2,8 @@ This project incorporates modified work from:
 
 - mjolnir https://github.com/matrix-org/mjolnir
 
+This fork adds the Gracenotes moderation protections (ContactInfoRedaction and LinkScanProtection) and a shared detection kit; they are original Gracenotes work under Apache-2.0.
+
 Any source file incorporating work retains copyright notices.
 All source files include an SPDX license identifier.
 Licenses relating to the identifiers can be found in the LICENSES directory.
