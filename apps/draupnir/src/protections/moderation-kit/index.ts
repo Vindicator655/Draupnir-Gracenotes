@@ -177,16 +177,22 @@ function scanFormatted(
       text: a.text as string | undefined,
       start: a.start,
       end: a.end,
+      ambiguous: a.ambiguous,
     })),
     ...images.map((i) => ({
       url: i.src,
       text: undefined,
       start: i.start,
       end: i.end,
+      ambiguous: i.ambiguous,
     })),
   ];
   const out: Finding[] = [];
   for (const t of targets) {
+    if (t.ambiguous) {
+      out.push({ kind: "host_form", start: t.start, end: t.end, field });
+      continue;
+    }
     if (/^\s*(?:mailto|tel):/i.test(t.url)) {
       continue; // ponytail: contact hrefs are not judged here; the visible text is in body
     }

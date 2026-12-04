@@ -55,7 +55,8 @@ export type Field =
   | "formatted_body"
   | "new_body"
   | "new_formatted_body"
-  | "filename";
+  | "filename"
+  | "new_filename";
 
 export const FIELDS: readonly Field[] = [
   "body",
@@ -63,6 +64,7 @@ export const FIELDS: readonly Field[] = [
   "new_body",
   "new_formatted_body",
   "filename",
+  "new_filename",
 ];
 
 export type FindingKind =

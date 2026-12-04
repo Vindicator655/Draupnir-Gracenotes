@@ -80,6 +80,7 @@ describe("ModerationExtractTest", function () {
         text: "click here",
         start: 0,
         end: 47,
+        ambiguous: false,
       },
     ]);
   });
@@ -100,7 +101,12 @@ describe("ModerationExtractTest", function () {
   });
   it("an img with an https source is returned, an mxc source is not", function () {
     expect(imagesOf('<img src="https://evil.example/p.png">')).toEqual([
-      { src: "https://evil.example/p.png", start: 0, end: 38 },
+      {
+        src: "https://evil.example/p.png",
+        start: 0,
+        end: 38,
+        ambiguous: false,
+      },
     ]);
     expect(imagesOf('<img src="mxc://x/y">')).toEqual([]);
   });
