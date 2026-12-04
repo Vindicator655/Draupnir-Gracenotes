@@ -236,8 +236,8 @@ function mask(
     }
     const placeholder =
       CONTACT_KINDS.includes(f.kind) || f.kind === "phone_suspect"
-        ? kit.contact_placeholder
-        : kit.link_placeholder;
+        ? (settings.contactPlaceholder ?? kit.contact_placeholder)
+        : (settings.linkPlaceholder ?? kit.link_placeholder);
     chars.splice(f.start, f.end - f.start, placeholder);
   }
   return chars.join("");

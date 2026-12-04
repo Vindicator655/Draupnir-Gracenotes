@@ -105,6 +105,9 @@ export type DetectSettings = {
   blockHosts: string[];
   blockShorteners: boolean;
   policy: "allowlist" | "blocklist_only";
+  /** Overrides of the kit placeholders (the kit text is the default). */
+  contactPlaceholder?: string;
+  linkPlaceholder?: string;
 };
 
 export const DEFAULT_DETECT_SETTINGS: DetectSettings = {

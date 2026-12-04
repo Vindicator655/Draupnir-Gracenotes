@@ -14,6 +14,7 @@ import "../capabilities/capabilityIndex";
 // keep alphabetical please.
 import "./BanPropagation";
 import "./BasicFlooding";
+import "./ContactInfoRedaction";
 import "./DraupnirNews/DraupnirNews";
 import "./FirstMessageIsImage";
 import "./HomeserverUserPolicyApplication/HomeserverUserPolicyProtection";
