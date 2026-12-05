@@ -49,6 +49,10 @@ COPY gracenotes-config /gracenotes-config
 # Set SQLite's temporary directory. See #746 for context.
 ENV SQLITE_TMPDIR=/data
 
+# Not root: /data is the only place the bot writes besides /tmp (a tmpfs in compose).
+RUN mkdir -p /data && chown node:node /data
+USER node
+
 CMD ["bot"]
 ENTRYPOINT ["sh", "/gracenotes-config/entrypoint.sh"]
 VOLUME ["/data"]

@@ -18,4 +18,6 @@ health:
   healthz:
     enabled: true
     port: 8080
+    # Only the in-container healthcheck (127.0.0.1) needs it.
+    address: "127.0.0.1"
 pollReports: false

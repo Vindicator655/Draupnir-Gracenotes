@@ -18,6 +18,13 @@ services:
     restart: unless-stopped
     mem_limit: 384m
     memswap_limit: 384m
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - draupnir-data:/data
     environment:

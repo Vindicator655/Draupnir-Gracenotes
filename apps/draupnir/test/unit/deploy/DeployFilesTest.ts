@@ -71,6 +71,20 @@ describe("DeployFilesTest", function () {
     expect(p.homeserverUrl).toBe("https://matrix.gracenotes-music.com");
     expect(p.rawHomeserverUrl).toBe("https://matrix.gracenotes-music.com");
   });
+  it("hardening: read-only root, /tmp is a tmpfs, all capabilities dropped, no new privileges, non-root image", function () {
+    const s = service();
+    expect(s.read_only).toBe(true);
+    expect(s.tmpfs).toEqual(["/tmp"]);
+    expect(s.cap_drop).toEqual(["ALL"]);
+    expect(s.security_opt).toEqual(["no-new-privileges:true"]);
+    const d = read("Dockerfile.gracenotes");
+    expect(d).toMatch(/^USER node$/m);
+    expect(d).toContain("chown node:node /data");
+  });
+  it("healthz listens on 127.0.0.1 only (the in-container check dials 127.0.0.1)", function () {
+    const p = parse(read("gracenotes-config/production.yaml"));
+    expect(p.health.healthz.address).toBe("127.0.0.1");
+  });
   it("the healthcheck targets 127.0.0.1:8080/healthz", function () {
     const h = service().healthcheck;
     expect(JSON.stringify(h.test)).toContain("127.0.0.1:8080/healthz");
