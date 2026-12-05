@@ -15,6 +15,11 @@ export class HandledEvents {
     return this.ids.size;
   }
 
+  /** Gives a claim back (the redaction failed) so a retry is possible. */
+  public release(eventID: string): void {
+    this.ids.delete(eventID);
+  }
+
   public claim(eventID: string): boolean {
     if (this.ids.has(eventID)) {
       return false;

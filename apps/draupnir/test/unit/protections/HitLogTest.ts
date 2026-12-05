@@ -124,4 +124,57 @@ describe("HitLogTest", function () {
     expect(errors).toHaveLength(1);
     expect(errors[0]).not.toContain("room down");
   });
+  it("a counts file that is null, the wrong shape or not JSON is set aside, reported once, and does not crash record", async function () {
+    for (const content of [
+      "null",
+      '{"2026-W50":{"events":"x"}}',
+      "{not json",
+      "[]",
+    ]) {
+      const file = tmpFile();
+      fs.writeFileSync(file, content);
+      const errors: string[] = [];
+      const log = new HitLog(
+        async () => undefined,
+        file,
+        () => new Date(),
+        (m) => errors.push(m)
+      );
+      expect(errors).toHaveLength(1);
+      expect(fs.readFileSync(`${file}.corrupt`, "utf8")).toBe(content);
+      await log.record({
+        roomID: ROOM_ID,
+        eventID: "$e1" as StringEventID,
+        kinds: ["phone"],
+        protection: "ContactInfoRedaction",
+        mode: "report",
+      });
+      const saved = JSON.parse(fs.readFileSync(file, "utf8")) as Record<
+        string,
+        unknown
+      >;
+      expect(Object.keys(saved)).toHaveLength(1);
+    }
+  });
+  it("many records at once leave one valid counts file", async function () {
+    const file = tmpFile();
+    const log = new HitLog(async () => undefined, file);
+    await Promise.all(
+      Array.from({ length: 50 }, (_, k) =>
+        log.record({
+          roomID: ROOM_ID,
+          eventID: `$e${k}` as StringEventID,
+          kinds: ["phone"],
+          protection: "ContactInfoRedaction",
+          mode: "report",
+        })
+      )
+    );
+    const saved = JSON.parse(fs.readFileSync(file, "utf8")) as Record<
+      string,
+      { events: number }
+    >;
+    expect(Object.values(saved)[0]?.events).toBe(50);
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+  });
 });

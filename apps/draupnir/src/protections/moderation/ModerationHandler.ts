@@ -24,6 +24,7 @@ import { buildExtracted } from "../moderation-kit/extract";
 import { HandledEvents } from "./HandledEvents";
 import { HitLog, ModerationMode } from "./HitLog";
 import { WeeklySummary } from "./WeeklySummary";
+import { NOTICES_PER_ROOM_PER_MINUTE, WINDOW_MS } from "./ModerationLimits";
 import {
   Judgement,
   ModerationScope,
@@ -53,7 +54,12 @@ export type ModerationRuntime = {
   log: { error(...args: unknown[]): void };
   /** Test hook only. */
   hooks?: DetectHooks | undefined;
+  /** Test hook only: the clock for the notice throttle, in ms. */
+  now?: (() => number) | undefined;
 };
+
+/** Notice times per room, shared by both protections through their shared handled set. */
+const noticeTimes = new WeakMap<HandledEvents, Map<string, number[]>>();
 
 const REMOVE_REASON = "Contact details or a link were in this message";
 
@@ -90,27 +96,53 @@ export class ModerationHandler {
       !actionable || rt.isNoop() ? "report" : this.options.mode;
     const roomID = event.sourceEvent.room_id;
     const eventID = event.sourceEvent.event_id;
-    await rt.hitLog.record({
+    const hit = {
       roomID,
       eventID,
       kinds: judgement.kinds,
       protection: rt.protection,
-      mode,
-    });
-    if (mode === "report" || !rt.handled.claim(eventID)) {
+    };
+    if (mode === "report") {
+      await rt.hitLog.record({ ...hit, mode });
       return Ok(undefined);
     }
+    if (!rt.handled.claim(eventID)) {
+      return Ok(undefined);
+    }
+    // Redact first. Nothing that follows (notices, the management-room line)
+    // can delay or undo it, and a failure here is reported as a failure.
     const result = await rt.eventConsequences.consequenceForEvent(
       roomID,
       eventID,
       REMOVE_REASON
     );
     if (isError(result)) {
+      rt.handled.release(eventID);
       rt.log.error("A message could not be removed");
+      await rt.hitLog.record({ ...hit, mode, failed: true });
       return result;
     }
     await this.notify(roomID, event, judgement, mode);
+    await rt.hitLog.record({ ...hit, mode });
     return Ok(undefined);
+  }
+
+  private noticeAllowed(roomID: StringRoomID): boolean {
+    const rt = this.runtime;
+    const now = (rt.now ?? Date.now)();
+    let rooms = noticeTimes.get(rt.handled);
+    if (rooms === undefined) {
+      rooms = new Map();
+      noticeTimes.set(rt.handled, rooms);
+    }
+    const recent = (rooms.get(roomID) ?? []).filter((t) => now - t < WINDOW_MS);
+    if (recent.length >= NOTICES_PER_ROOM_PER_MINUTE) {
+      rooms.set(roomID, recent);
+      return false;
+    }
+    recent.push(now);
+    rooms.set(roomID, recent);
+    return true;
   }
 
   private async notify(
@@ -132,6 +164,9 @@ export class ModerationHandler {
         rt.log.error("A notice could not be sent");
       }
     };
+    if (!this.noticeAllowed(roomID)) {
+      return; // throttled: the message is already removed and the hit is counted
+    }
     await send(this.options.warningText);
     if (mode === "redact_and_repost") {
       const repost = this.repostText(event, judgement);

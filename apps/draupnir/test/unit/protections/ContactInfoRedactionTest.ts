@@ -14,6 +14,15 @@ import {
   ContactInfoRedactionDescription,
   ContactInfoRedactionSettings,
 } from "../../../src/protections/ContactInfoRedaction";
+import {
+  StringEventID,
+  StringRoomID,
+} from "@the-draupnir-project/matrix-basic-types";
+import { HitLog, isoWeek } from "../../../src/protections/moderation/HitLog";
+import {
+  HIT_LINES_PER_MINUTE,
+  NOTICES_PER_ROOM_PER_MINUTE,
+} from "../../../src/protections/moderation/ModerationLimits";
 import { DEFAULT_WARNING_TEXT } from "../../../src/protections/moderation/ModerationJudge";
 import { messageEvent, SENDER } from "./moderation-event-fixtures";
 import { makeRecorder, Recorder, SELF } from "./moderation-protection-fixtures";
@@ -21,7 +30,8 @@ import { makeRecorder, Recorder, SELF } from "./moderation-protection-fixtures";
 function build(
   rec: Recorder,
   overrides: Record<string, unknown> = {},
-  hooks?: { beforeRules?: () => void }
+  hooks?: { beforeRules?: () => void },
+  now?: () => number
 ): ContactInfoRedaction {
   const settings = {
     ...Value.Create(ContactInfoRedactionSettings),
@@ -40,6 +50,7 @@ function build(
       handled: rec.handled,
       log: rec.log,
       hooks,
+      now,
     }
   );
 }
@@ -291,5 +302,97 @@ describe("ContactInfoRedactionTest", function () {
     for (const secret of ["9876543210", "call ", SENDER, "teacher"]) {
       expect(out).not.toContain(secret);
     }
+  });
+  it("M1: the redaction does not wait for the management-room write", async function () {
+    const rec = makeRecorder();
+    rec.hitLog = new HitLog(
+      () => new Promise<void>(() => undefined),
+      null,
+      () => new Date()
+    );
+    void build(rec, { mode: "redact" }).handleEvent(messageEvent(PHONE));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(rec.redactions).toHaveLength(1);
+  });
+  it("M1: a failing management-room write does not undo or block the redaction", async function () {
+    const rec = makeRecorder();
+    rec.hitLog = new HitLog(
+      async () => {
+        throw new Error("429");
+      },
+      null,
+      () => new Date()
+    );
+    const result = await build(rec, { mode: "redact" }).handleEvent(
+      messageEvent(PHONE)
+    );
+    expect(result.isOkay).toBe(true);
+    expect(rec.redactions).toHaveLength(1);
+  });
+  it("M2: a failed redaction is reported as not removed, counted apart, and can be retried", async function () {
+    const rec = makeRecorder();
+    rec.failRedaction = true;
+    const protection = build(rec, { mode: "redact" });
+    await protection.handleEvent(messageEvent(PHONE));
+    expect(rec.lines).toHaveLength(1);
+    expect(rec.lines[0]).toContain("could not be removed");
+    expect(rec.lines[0]).not.toContain("(removed)");
+    const week = rec.hitLog.week(isoWeek(new Date()));
+    expect(week?.removedBy).toEqual({});
+    expect(week?.failed).toBe(1);
+    rec.failRedaction = false;
+    await protection.handleEvent(messageEvent(PHONE));
+    expect(rec.redactions).toHaveLength(1);
+    expect(rec.hitLog.week(isoWeek(new Date()))?.removedBy).toEqual({
+      ContactInfoRedaction: 1,
+    });
+  });
+  it("M3: at most 3 notices per room per minute; every message is still removed", async function () {
+    const rec = makeRecorder();
+    let now = 1_000_000;
+    const protection = build(
+      rec,
+      { mode: "redact", warningText: "please do not share contact details" },
+      undefined,
+      () => now
+    );
+    for (let k = 0; k < 10; k++) {
+      await protection.handleEvent(messageEvent(PHONE, { eventID: `$e${k}` }));
+    }
+    expect(rec.redactions).toHaveLength(10);
+    expect(rec.messages).toHaveLength(NOTICES_PER_ROOM_PER_MINUTE);
+    now += 61_000;
+    await protection.handleEvent(messageEvent(PHONE, { eventID: "$later" }));
+    expect(rec.messages).toHaveLength(NOTICES_PER_ROOM_PER_MINUTE + 1);
+  });
+  it("M3: hit lines past the limit are folded into one count line", async function () {
+    const lines: string[] = [];
+    let t = new Date("2026-12-09T10:00:00Z");
+    const log = new HitLog(
+      async (l) => void lines.push(l),
+      null,
+      () => t
+    );
+    for (let k = 0; k < HIT_LINES_PER_MINUTE + 5; k++) {
+      await log.record({
+        roomID: "!r:x" as StringRoomID,
+        eventID: `$e${k}` as StringEventID,
+        kinds: ["phone"],
+        protection: "ContactInfoRedaction",
+        mode: "report",
+      });
+    }
+    expect(lines).toHaveLength(HIT_LINES_PER_MINUTE);
+    expect(log.week(isoWeek(t))?.events).toBe(HIT_LINES_PER_MINUTE + 5);
+    t = new Date(t.getTime() + 61_000);
+    await log.record({
+      roomID: "!r:x" as StringRoomID,
+      eventID: "$z" as StringEventID,
+      kinds: ["phone"],
+      protection: "ContactInfoRedaction",
+      mode: "report",
+    });
+    expect(lines).toHaveLength(HIT_LINES_PER_MINUTE + 2);
+    expect(lines[HIT_LINES_PER_MINUTE]).toContain("5 more");
   });
 });

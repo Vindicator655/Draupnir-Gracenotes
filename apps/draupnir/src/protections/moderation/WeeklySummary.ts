@@ -56,12 +56,14 @@ export function summaryText(counts: WeekCounts, weekOf: string): string {
       : `Messages were removed (${removed
           .map(([name, n]) => `${REMOVED_WORDS[name] ?? "other"}: ${n}`)
           .join(", ")}).`;
+  const failed =
+    (counts.failed ?? 0) > 0 ? ` ${counts.failed} could not be removed.` : "";
   return (
     `Moderation, week of ${weekOf}: ${counts.events} possible messages in ${counts.rooms.length} rooms. ` +
     `Phone numbers ${sum(counts, ["phone"])}, social names ${sum(counts, ["handle"])}, ` +
     `social links ${sum(counts, ["social_link"])}, ` +
     `other links ${sum(counts, ["shortener", "feed", "unknown_link", "mismatch", "scheme", "host_form"])}, ` +
-    `counted but not marked ${sum(counts, ["phone_suspect", "handle_suspect"])}. ${ending}`
+    `counted but not marked ${sum(counts, ["phone_suspect", "handle_suspect"])}. ${ending}${failed}`
   );
 }
 
