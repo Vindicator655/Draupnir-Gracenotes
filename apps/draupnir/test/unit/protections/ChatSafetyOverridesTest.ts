@@ -360,7 +360,7 @@ describe("ChatSafetyOverridesTest", function () {
     });
     it("a merged kit that fires on the corpus fails the on-load check", function () {
       const bad = structuredClone(builtIn);
-      bad.triggers.push("lesson");
+      bad.triggers.push("room");
       expect(checkKit(bad, vectors)).toBe("benign corpus");
     });
   });
