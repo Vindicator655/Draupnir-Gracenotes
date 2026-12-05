@@ -61,4 +61,18 @@ describe("ModerationHostileInputTest", function (this: Mocha.Suite) {
     expect(result.findings.length).toBeGreaterThan(0);
     expect(result.masked.body).not.toContain("aaaa");
   });
+  for (const [label, gap] of [
+    ["20 spaces", " ".repeat(20)],
+    ["20 tabs", "\t".repeat(20)],
+    ["a 500-space gap", " ".repeat(500)],
+  ] as const) {
+    it(`a handle after a trigger and ${label} is still found as a bare token`, function () {
+      const { result } = timed(`my ig${gap}amy_88 thanks`);
+      expect(result.kinds).toContain("handle");
+    });
+  }
+  it("trigger, 20 spaces, colon, 20 tabs, handle is found", function () {
+    const { result } = timed(`ig${" ".repeat(20)}:${"\t".repeat(20)}amy_88`);
+    expect(result.kinds).toContain("handle");
+  });
 });
