@@ -19,7 +19,9 @@ import {
   DetectSettings,
   FeedLookup,
   detect,
+  kit as builtInKit,
 } from "../moderation-kit";
+import type { ChatSafetyView } from "../chat-safety/settingsClient";
 import { buildExtracted } from "../moderation-kit/extract";
 import { HandledEvents } from "./HandledEvents";
 import { HitLog, ModerationMode } from "./HitLog";
@@ -51,6 +53,11 @@ export type ModerationRuntime = {
   /** The shared weekly summary; started by the factory, stopped on disable. */
   summary?: WeeklySummary | undefined;
   feeds: () => FeedLookup | null;
+  /**
+   * The chat safety settings client, when it is configured. Undefined means
+   * everything below behaves exactly as it did before the client existed.
+   */
+  chatSafety?: ChatSafetyView | undefined;
   log: { error(...args: unknown[]): void };
   /** Test hook only. */
   hooks?: DetectHooks | undefined;
@@ -96,10 +103,15 @@ export class ModerationHandler {
     event: EventWithMixins
   ): Promise<ActionResult<void>> {
     const rt = this.runtime;
+    const live = this.liveOptions();
+    if (live === "off") {
+      return Ok(undefined); // the effective mode is off: nothing is judged or counted
+    }
+    const options = live === null ? this.options : live.options;
     const judgement = judgeEvent(event, {
       selfUserID: rt.selfUserID,
       exemptUsers: this.options.exemptUsers,
-      settings: this.options,
+      settings: options,
       feeds: rt.feeds(),
       scope: rt.scope,
       onFailure: () => {
@@ -112,7 +124,9 @@ export class ModerationHandler {
     }
     const actionable = judgement.kinds.some((k) => !SUSPECT_KINDS.includes(k));
     const mode: ModerationMode =
-      !actionable || rt.isNoop() ? "report" : this.options.mode;
+      !actionable || rt.isNoop() || live?.reportOnly === true
+        ? "report"
+        : this.options.mode;
     const roomID = event.sourceEvent.room_id;
     const eventID = event.sourceEvent.event_id;
     const hit = {
@@ -146,12 +160,40 @@ export class ModerationHandler {
     // the throttles and neither can throw.
     track(
       rt.handled,
-      this.notify(roomID, event, judgement, mode)
+      this.notify(roomID, event, judgement, mode, options)
         .catch(() => undefined)
         .then(() => rt.hitLog.record({ ...hit, mode }))
         .catch(() => undefined)
     );
     return Ok(undefined);
+  }
+
+  /**
+   * With the settings client on: "off" (do nothing), or the options with the
+   * published kit and whether the effective mode only reports. One read of each
+   * per event. A kit placeholder the operator did not change is the published
+   * one. Null when the client is not configured.
+   */
+  private liveOptions():
+    | "off"
+    | { options: ModerationOptions; reportOnly: boolean }
+    | null {
+    const cs = this.runtime.chatSafety;
+    if (cs === undefined) {
+      return null;
+    }
+    const mode = cs.mode();
+    if (mode === "off") {
+      return "off";
+    }
+    const options: ModerationOptions = { ...this.options, kit: cs.kit() };
+    if (options.contactPlaceholder === builtInKit.contact_placeholder) {
+      delete options.contactPlaceholder;
+    }
+    if (options.linkPlaceholder === builtInKit.link_placeholder) {
+      delete options.linkPlaceholder;
+    }
+    return { options, reportOnly: mode === "report" };
   }
 
   private noticeAllowed(roomID: StringRoomID): boolean {
@@ -176,7 +218,8 @@ export class ModerationHandler {
     roomID: StringRoomID,
     event: EventWithMixins,
     judgement: Judgement,
-    mode: ModerationMode
+    mode: ModerationMode,
+    options: ModerationOptions
   ): Promise<void> {
     const rt = this.runtime;
     const send = async (body: string): Promise<void> => {
@@ -194,9 +237,9 @@ export class ModerationHandler {
     if (!this.noticeAllowed(roomID)) {
       return; // throttled: the message is already removed and the hit is counted
     }
-    await send(this.options.warningText);
+    await send(options.warningText);
     if (mode === "redact_and_repost") {
-      const repost = this.repostText(event, judgement);
+      const repost = this.repostText(event, judgement, options);
       if (repost === null) {
         rt.log.error("A message was removed but not posted again");
         return;
@@ -212,10 +255,11 @@ export class ModerationHandler {
    */
   private repostText(
     event: EventWithMixins,
-    judgement: Judgement
+    judgement: Judgement,
+    options: ModerationOptions
   ): string | null {
     const mask = (text: string): string | null => {
-      const result = detect(buildExtracted({ body: text }), this.options);
+      const result = detect(buildExtracted({ body: text }), options);
       return result.failed ? null : (result.masked.body ?? null);
     };
     const name = mask(userLocalpart(event.sourceEvent.sender));
@@ -224,7 +268,7 @@ export class ModerationHandler {
       return null;
     }
     const final = `${name} wrote: ${text}`;
-    const check = detect(buildExtracted({ body: final }), this.options);
+    const check = detect(buildExtracted({ body: final }), options);
     return check.failed || check.findings.length > 0 ? null : final;
   }
 }

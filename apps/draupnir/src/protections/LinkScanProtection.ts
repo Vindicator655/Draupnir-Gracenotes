@@ -28,9 +28,12 @@ import {
 } from "./moderation/ModerationHandler";
 import { DEFAULT_WARNING_TEXT } from "./moderation/ModerationJudge";
 import {
+  acquireChatSafety,
   moderationLog,
   moderationSharedFor,
+  releaseChatSafety,
 } from "./moderation/ModerationShared";
+import { ChatSafety } from "./chat-safety/settingsClient";
 
 export const LinkScanProtectionSettings = Type.Object(
   {
@@ -160,6 +163,11 @@ export class LinkScanProtection
 
   handleProtectionDisable(): void {
     this.runtime.summary?.stop();
+    releaseChatSafety(
+      this.runtime.chatSafety instanceof ChatSafety
+        ? this.runtime.chatSafety
+        : null
+    );
   }
 }
 
@@ -188,6 +196,7 @@ describeProtection<
   ) => {
     const shared = moderationSharedFor(draupnir);
     shared.summary.start();
+    acquireChatSafety(shared.chatSafety);
     return allocateProtection(
       lifetime,
       new LinkScanProtection(
@@ -202,6 +211,7 @@ describeProtection<
           hitLog: shared.hitLog,
           handled: shared.handled,
           summary: shared.summary,
+          chatSafety: shared.chatSafety ?? undefined,
           log: moderationLog,
         }
       )

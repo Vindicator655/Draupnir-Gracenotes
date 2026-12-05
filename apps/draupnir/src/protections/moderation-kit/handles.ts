@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+import { compiledFor } from "./compiled";
 import { Finding, FindingKind, Kit, Span } from "./types";
 
 const ALNUM = /[\p{L}\p{N}]/u;
@@ -9,10 +10,6 @@ const EMAIL_LOCAL = /[a-z0-9._%+-]/;
 
 const isAlnum = (ch: string | undefined): boolean =>
   ch !== undefined && ALNUM.test(ch);
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 /**
  * Handle rules H2 to H4 (spec 261204-AS-CT01) over the lowercased shadow text,
@@ -33,13 +30,7 @@ export function findHandles(
       found.push({ kind, start, end, field: "body" });
     }
   };
-  const triggers = new RegExp(
-    `(?<![a-z0-9])(?:${[...kit.triggers]
-      .sort((a, b) => b.length - a.length)
-      .map(escapeRegExp)
-      .join("|")})(?![a-z0-9])`,
-    "g"
-  );
+  const triggers = compiledFor(kit).triggers;
 
   // Trigger occurrences as code-point spans. The text is scanned one line at a time (choice 7).
   const triggerSpans: Span[] = [];

@@ -48,6 +48,8 @@ export type Kit = {
   scheme_allow: string[];
   allowed_ports: number[];
   feed_max_age_hours: number;
+  /** Published overrides only (never in rules.json): blocked hosts, site and subdomains, judged after the social and shortener blocks. */
+  blocked_hosts?: string[];
 };
 
 export type Field =
@@ -110,6 +112,8 @@ export type DetectSettings = {
   /** Overrides of the kit placeholders (the kit text is the default). */
   contactPlaceholder?: string;
   linkPlaceholder?: string;
+  /** The kit to judge with: the built-in one unless a published ruleset was merged on top of it. */
+  kit?: Kit;
 };
 
 export const DEFAULT_DETECT_SETTINGS: DetectSettings = {

@@ -4,7 +4,7 @@
 
 import { Extracted, parseFormatted } from "./extract";
 import { findHandles } from "./handles";
-import { kit } from "./kit";
+import { kit as builtInKit } from "./kit";
 import { findLinksInText, judgeUrl, JudgeContext, Verdict } from "./links";
 import { normalise } from "./normalise";
 import { findPhones } from "./phones";
@@ -15,6 +15,7 @@ import {
   FIELDS,
   Finding,
   FindingKind,
+  Kit,
   Span,
 } from "./types";
 import { MAX_FIELD_LENGTH } from "./extract";
@@ -59,6 +60,7 @@ export function detect(
   hooks?: DetectHooks
 ): DetectResult {
   const masked: Partial<Record<Field, string>> = { ...texts.fields };
+  const kit = settings.kit ?? builtInKit;
   try {
     const ctx: JudgeContext = {
       allowHosts: settings.allowHosts,
@@ -81,11 +83,11 @@ export function detect(
       hooks?.beforeRules?.(field);
       let every: Finding[];
       if (field.endsWith("formatted_body")) {
-        const scanned = scanFormatted(text, field, settings, ctx);
+        const scanned = scanFormatted(text, field, settings, ctx, kit);
         parseFailed = parseFailed || scanned.parseFailed;
         every = scanned.findings;
       } else {
-        every = scanText(text, field, settings, ctx);
+        every = scanText(text, field, settings, ctx, kit);
       }
       // Reported findings keep the one-per-range rule; masking uses all of them.
       const found = resolve(every);
@@ -103,7 +105,7 @@ export function detect(
         found.push(whole);
         every.push(whole);
       }
-      masked[field] = safeMask(raw, every, field, settings, ctx);
+      masked[field] = safeMask(raw, every, field, settings, ctx, kit);
       findings.push(...found);
     }
     // new_body equal to new_filename is scanned once, as the filename; the body
@@ -151,7 +153,8 @@ function scanText(
   text: string,
   field: Field,
   settings: DetectSettings,
-  ctx: JudgeContext
+  ctx: JudgeContext,
+  kit: Kit
 ): Finding[] {
   const { shadow, map } = normalise(text, kit);
   const chars = Array.from(shadow);
@@ -190,7 +193,8 @@ function scanFormatted(
   html: string,
   field: Field,
   settings: DetectSettings,
-  ctx: JudgeContext
+  ctx: JudgeContext,
+  kit: Kit
 ): { findings: Finding[]; parseFailed: boolean } {
   const { anchors, images, parseFailed } = parseFormatted(html);
   const targets = [
@@ -255,7 +259,11 @@ const isMasked = (f: Finding, settings: DetectSettings): boolean =>
     (f.kind === "phone_suspect" && !settings.strictNumbers)
   );
 
-const placeholderFor = (kind: FindingKind, settings: DetectSettings): string =>
+const placeholderFor = (
+  kind: FindingKind,
+  settings: DetectSettings,
+  kit: Kit
+): string =>
   CONTACT_KINDS.includes(kind) || kind === "phone_suspect"
     ? (settings.contactPlaceholder ?? kit.contact_placeholder)
     : (settings.linkPlaceholder ?? kit.link_placeholder);
@@ -270,13 +278,14 @@ function safeMask(
   findings: Finding[],
   field: Field,
   settings: DetectSettings,
-  ctx: JudgeContext
+  ctx: JudgeContext,
+  kit: Kit
 ): string {
-  const masked = mask(text, findings, settings);
+  const masked = mask(text, findings, settings, kit);
   if (field.endsWith("formatted_body") || masked === text) {
     return masked;
   }
-  const again = scanText(masked, field, settings, ctx).filter((f) =>
+  const again = scanText(masked, field, settings, ctx, kit).filter((f) =>
     isMasked(f, settings)
   );
   if (again.length === 0) {
@@ -288,7 +297,8 @@ function safeMask(
 function mask(
   text: string,
   findings: Finding[],
-  settings: DetectSettings
+  settings: DetectSettings,
+  kit: Kit
 ): string {
   const chars = Array.from(text);
   const ranges: { start: number; end: number; kind: FindingKind }[] = [];
@@ -306,7 +316,11 @@ function mask(
     }
   }
   for (const r of ranges.reverse()) {
-    chars.splice(r.start, r.end - r.start, placeholderFor(r.kind, settings));
+    chars.splice(
+      r.start,
+      r.end - r.start,
+      placeholderFor(r.kind, settings, kit)
+    );
   }
   return chars.join("");
 }

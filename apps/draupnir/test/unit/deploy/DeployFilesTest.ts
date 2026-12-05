@@ -55,6 +55,14 @@ describe("DeployFilesTest", function () {
       expect(body).not.toMatch(/[A-Za-z0-9+/]{40,}={0,2}/);
     }
   });
+  it("the chat safety variables are passed through with blank defaults, so unset means the old behaviour", function () {
+    const env = service().environment;
+    expect(env.MODERATION_SETTINGS_URL).toBe("${MODERATION_SETTINGS_URL:-}");
+    expect(env.MODERATION_SETTINGS_SECRET).toBe(
+      "${MODERATION_SETTINGS_SECRET:-}"
+    );
+    expect(env.MODERATION_BOT_MODE).toBe("${MODERATION_BOT_MODE:-}");
+  });
   it("production.yaml keeps the safe switches and has no accessToken key", function () {
     const p = parse(read("gracenotes-config/production.yaml"));
     expect(p.noop).toBe(true);

@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+import { compiledFor } from "./compiled";
 import { FeedLookup, Kit, Span } from "./types";
 
 export type Verdict =
@@ -35,7 +36,6 @@ const TRAILING = new Set([
   "'",
   '"',
 ]);
-const URL_REST = "[^\\s<>\"'`]*";
 
 const hostMatches = (host: string, entry: string): boolean =>
   host === entry || host.endsWith(`.${entry}`);
@@ -138,11 +138,20 @@ export function judgeUrl(
   ) {
     return "block_shortener";
   }
-  if (
-    kit.allow_hosts.some((h) => hostMatches(host, h)) ||
-    ctx.allowHosts.some((h) => hostMatches(host, h.toLowerCase())) ||
-    onPath(kit.allow_path_hosts)
-  ) {
+  const allowed = [
+    ...kit.allow_hosts,
+    ...ctx.allowHosts.map((h) => h.toLowerCase()),
+  ]
+    .filter((h) => hostMatches(host, h))
+    .map((h) => h.length);
+  const blocked = (kit.blocked_hosts ?? [])
+    .filter((h) => hostMatches(host, h))
+    .map((h) => h.length);
+  // A published blocked host: the more specific entry wins, a tie is refused.
+  if (blocked.length > 0 && Math.max(...blocked) >= Math.max(-1, ...allowed)) {
+    return "block_unknown";
+  }
+  if (allowed.length > 0 || onPath(kit.allow_path_hosts)) {
     return "allow";
   }
   return ctx.policy === "blocklist_only" ? "allow" : "block_unknown";
@@ -185,18 +194,7 @@ export function findLinksInText(shadow: string, kit: Kit): Span[] {
   });
   table.push(chars.length);
 
-  const tlds = kit.tlds.join("|");
-  const patterns = [
-    new RegExp(`(?:https?|ftp)://${URL_REST}`, "g"),
-    new RegExp(
-      `(?<![a-z0-9.@-])www\\.[a-z0-9-]+(?:\\.[a-z0-9-]+)+(?::\\d{1,5})?(?:[/?#]${URL_REST})?`,
-      "g"
-    ),
-    new RegExp(
-      `(?<![a-z0-9@._-])(?:[a-z0-9-]+\\.)+(?:${tlds})(?![a-z0-9@-])(?!\\.[a-z0-9])(?::\\d{1,5})?(?:[/?#]${URL_REST})?`,
-      "g"
-    ),
-  ];
+  const patterns = compiledFor(kit).links;
   const matrix: Span[] = [];
   for (const m of shadow.matchAll(MATRIX_ID)) {
     matrix.push({

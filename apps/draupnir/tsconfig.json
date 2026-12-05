@@ -8,6 +8,10 @@
     "jsx": "react",
     "jsxFactory": "DeadDocumentJSX.JSXFactory"
   },
-  "include": ["src/**/*", "src/protections/moderation-kit/rules.json"],
+  "include": [
+    "src/**/*",
+    "src/protections/moderation-kit/rules.json",
+    "src/protections/moderation-kit/vectors.json"
+  ],
   "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"]
 }

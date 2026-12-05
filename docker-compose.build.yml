@@ -30,6 +30,12 @@ services:
     environment:
       DRAUPNIR_ACCESS_TOKEN: ${DRAUPNIR_ACCESS_TOKEN}
       DRAUPNIR_MANAGEMENT_ROOM: ${DRAUPNIR_MANAGEMENT_ROOM}
+      # Chat safety settings (plan 261205-AP-CT00). All three may stay blank: with the
+      # URL or the secret blank the bot behaves exactly as before. The URL is the
+      # messenger-api container name on the shared network, never the public host.
+      MODERATION_SETTINGS_URL: ${MODERATION_SETTINGS_URL:-}
+      MODERATION_SETTINGS_SECRET: ${MODERATION_SETTINGS_SECRET:-}
+      MODERATION_BOT_MODE: ${MODERATION_BOT_MODE:-}
     healthcheck:
       test:
         [
