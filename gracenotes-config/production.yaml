@@ -1,0 +1,23 @@
+# Copyright 2026 Gracenotes
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Gracenotes production overrides. The access token and the management room
+# are added by entrypoint.sh from the environment, never stored in this file.
+homeserverUrl: "https://matrix.gracenotes-music.com"
+rawHomeserverUrl: "https://matrix.gracenotes-music.com"
+autojoinOnlyIfManager: true
+protectAllJoinedRooms: true
+verifyPermissionsOnStartup: true
+noop: true
+dataPath: "/data/storage"
+roomStateBackingStore:
+  enabled: true
+experimentalRustCrypto: false
+health:
+  healthz:
+    enabled: true
+    port: 8080
+    # Only the in-container healthcheck (127.0.0.1) needs it.
+    address: "127.0.0.1"
+pollReports: false

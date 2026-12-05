@@ -6,3 +6,5 @@ dist
 packages/matrix-protection-suite/docs
 node_modules
 package-lock.json
+# Vendored byte-for-byte from the canonical kit; the sha256 pin forbids reformatting
+apps/draupnir/src/protections/moderation-kit/*.json

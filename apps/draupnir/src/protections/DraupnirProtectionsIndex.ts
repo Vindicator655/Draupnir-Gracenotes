@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+// Modified by Gracenotes, 2026-12-04: registers ContactInfoRedaction and LinkScanProtection.
+
 /**
  * This file exists as a way to register all protections.
  * In future, we should maybe try to dogfood the dynamic plugin load sytem
@@ -14,11 +16,13 @@ import "../capabilities/capabilityIndex";
 // keep alphabetical please.
 import "./BanPropagation";
 import "./BasicFlooding";
+import "./ContactInfoRedaction";
 import "./DraupnirNews/DraupnirNews";
 import "./FirstMessageIsImage";
 import "./HomeserverUserPolicyApplication/HomeserverUserPolicyProtection";
 import "./InvalidEventProtection";
 import "./JoinWaveShortCircuit";
+import "./LinkScanProtection";
 import "./RedactionSynchronisation";
 import "./MembershipChangeProtection";
 import "./MentionLimitProtection";

@@ -1,0 +1,55 @@
+{
+ "version": 1,
+ "note": "Shared rules for the Draupnir protection and the Synapse module (spec 261204-AS-CT01). Data only; the two runners read this file and the vectors. Change vectors first, in both repos, then the sha in KIT_VERSION.",
+ "contact_placeholder": "[contact details removed]",
+ "link_placeholder": "[link removed]",
+ "digit_zero_codepoints": [2406, 1632, 1776, 2534, 2662, 2790, 2918, 3046, 3174, 3302, 3430],
+ "zero_width_codepoints": [[173, 173], [8203, 8207], [8288, 8288], [65279, 65279]],
+ "separators": [" ", " ", ".", "-", "(", ")", "/", "_", "*", ","],
+ "max_separator_run": 2,
+ "lookalike_digits": {"O": "0", "o": "0", "l": "1", "I": "1", "|": "1"},
+ "lookalike_min_real_digits": 6,
+ "digit_words": {
+  "zero": 0, "oh": 0, "nought": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+  "shunya": 0, "ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "chhe": 6, "che": 6, "saat": 7, "sat": 7, "aath": 8, "aat": 8, "nau": 9
+ },
+ "digit_repeaters": {"double": 2, "triple": 3},
+ "spelled_separators": [" ", "-", ".", ","],
+ "spelled_min_tokens": 8,
+ "spelled_min_words": 4,
+ "india_prefixes": ["+91", "0091", "91", "0"],
+ "india_first_digits": "6789",
+ "r2_min_digits": 8,
+ "r2_max_digits": 15,
+ "suspect_min_digits": 10,
+ "suspect_max_digits": 15,
+ "min_digits_without_plus": 10,
+ "phone_guards": {
+  "meeting_words": ["meeting id", "meeting", "zoom", "passcode", "id"],
+  "meeting_window": 25,
+  "meeting_groupings": [[3, 3, 3], [3, 3, 4], [3, 4, 4]],
+  "currency_markers": ["₹", "rs", "inr", "$", "usd", "€"],
+  "currency_window": 3
+ },
+ "triggers": ["insta", "instagram", "ig", "i.g", "follow me", "dm me", "add me", "my id", "my handle", "snap", "snapchat", "telegram", "tg", "whatsapp", "discord"],
+ "platform_words": ["ig", "insta", "instagram", "snap", "snapchat", "telegram", "discord", "whatsapp"],
+ "trigger_window": 40,
+ "handle_min_length": 3,
+ "handle_max_length": 30,
+ "handle_chars": "abcdefghijklmnopqrstuvwxyz0123456789._",
+ "own_puppet_prefix": "@gn_",
+ "social_hosts": ["wa.me", "whatsapp.com", "t.me", "telegram.me", "telegram.org", "discord.gg", "snapchat.com", "facebook.com", "fb.me", "fb.com", "x.com", "twitter.com", "t.co", "linkedin.com", "lnkd.in", "tiktok.com", "instagram.com", "instagr.am", "ig.me", "threads.net", "linktr.ee", "beacons.ai", "bio.link", "lnk.bio", "reddit.com", "pinterest.com"],
+ "social_path_hosts": {
+  "youtube.com": ["/@", "/channel/", "/c/", "/user/"],
+  "discord.com": ["/invite"]
+ },
+ "shortener_hosts": ["bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly", "rebrand.ly", "cutt.ly", "shorturl.at", "rb.gy", "tiny.cc", "lnkd.in"],
+ "allow_hosts": ["zoom.us", "meet.google.com", "drive.google.com", "docs.google.com", "youtu.be", "gracenotes-music.com"],
+ "allow_path_hosts": {
+  "youtube.com": ["/watch", "/embed/", "/shorts/", "/playlist"]
+ },
+ "tlds": ["com", "org", "net", "edu", "gov", "io", "co", "in", "me", "app", "dev", "info", "biz", "xyz", "link", "ly", "gl", "be", "us", "uk", "ca", "au", "de", "fr", "tv", "to", "cc", "ws", "site", "online", "store", "shop", "live", "page"],
+ "scheme_allow": ["http", "https"],
+ "allowed_ports": [80, 443],
+ "feed_max_age_hours": 48
+}

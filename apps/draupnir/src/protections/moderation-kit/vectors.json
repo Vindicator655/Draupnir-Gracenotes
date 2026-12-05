@@ -1,0 +1,1462 @@
+{
+ "version": 1,
+ "note": "Every number, handle and host here is invented or reserved; none is real. Text cases run with default settings (emails off, strictNumbers off, allow-list policy, feeds off). Link cases run with feed_fixture loaded. Offsets are code points. Reading choices: the 40-character trigger window counts the 40 code points before the @ and the trigger must lie wholly inside it; double and triple expand the next digit word into 2 or 3 tokens; a bare host directly after @ is part of an email, not a link.",
+ "feed_fixture": {
+  "hosts": [
+   "bad.example"
+  ],
+  "urls": [
+   "https://zoom.us/j/evil"
+  ],
+  "age_hours": 1
+ },
+ "text_cases": [
+  {
+   "id": "t-phone-r1-plain",
+   "input": {
+    "body": "Call me on 9876543210 tonight"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 11,
+      "end": 21
+     }
+    ],
+    "masked_body": "Call me on [contact details removed] tonight"
+   }
+  },
+  {
+   "id": "t-phone-r1-prefix91",
+   "input": {
+    "body": "Ring +91 98765 43210 now"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 20
+     }
+    ],
+    "masked_body": "Ring [contact details removed] now"
+   }
+  },
+  {
+   "id": "t-phone-r1-dashes",
+   "input": {
+    "body": "Use +91-98765-43210 please"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 4,
+      "end": 19
+     }
+    ],
+    "masked_body": "Use [contact details removed] please"
+   }
+  },
+  {
+   "id": "t-phone-r1-spaced",
+   "input": {
+    "body": "9 8 7 6 5 4 3 2 1 0"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 0,
+      "end": 19
+     }
+    ],
+    "masked_body": "[contact details removed]"
+   }
+  },
+  {
+   "id": "t-phone-r3-parens",
+   "input": {
+    "body": "Text (415) 555-2671 later"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 19
+     }
+    ],
+    "masked_body": "Text [contact details removed] later"
+   }
+  },
+  {
+   "id": "t-phone-r2-intl",
+   "input": {
+    "body": "Dial +44 7911 123456 today"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 20
+     }
+    ],
+    "masked_body": "Dial [contact details removed] today"
+   }
+  },
+  {
+   "id": "t-phone-r4-uk",
+   "input": {
+    "body": "Mobile 07911123456 ok"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 7,
+      "end": 18
+     }
+    ],
+    "masked_body": "Mobile [contact details removed] ok"
+   }
+  },
+  {
+   "id": "t-phone-fullwidth",
+   "input": {
+    "body": "Call ９８７６５４３２１０ now"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 15
+     }
+    ],
+    "masked_body": "Call [contact details removed] now"
+   }
+  },
+  {
+   "id": "t-phone-devanagari",
+   "input": {
+    "body": "नंबर ९८७६५४३२१० है"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 15
+     }
+    ],
+    "masked_body": "नंबर [contact details removed] है"
+   }
+  },
+  {
+   "id": "t-phone-zerowidth",
+   "input": {
+    "body": "ring 98765​43210 now"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 16
+     }
+    ],
+    "masked_body": "ring [contact details removed] now"
+   }
+  },
+  {
+   "id": "t-phone-letter-o",
+   "input": {
+    "body": "ring 98765O3210 now"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 15
+     }
+    ],
+    "masked_body": "ring [contact details removed] now"
+   }
+  },
+  {
+   "id": "t-phone-spelled",
+   "input": {
+    "body": "nine eight seven six five four three two one zero"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 0,
+      "end": 49
+     }
+    ],
+    "masked_body": "[contact details removed]"
+   }
+  },
+  {
+   "id": "t-handle-h2",
+   "input": {
+    "body": "follow me on insta @cool_teacher99"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "handle",
+      "start": 19,
+      "end": 34
+     }
+    ],
+    "masked_body": "follow me on insta [contact details removed]"
+   }
+  },
+  {
+   "id": "t-handle-h3-dot",
+   "input": {
+    "body": "dm me: cool.teacher"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "handle",
+      "start": 7,
+      "end": 19
+     }
+    ],
+    "masked_body": "dm me: [contact details removed]"
+   }
+  },
+  {
+   "id": "t-handle-h3-snap",
+   "input": {
+    "body": "my snap is amy_88"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "handle",
+      "start": 11,
+      "end": 17
+     }
+    ],
+    "masked_body": "my snap is [contact details removed]"
+   }
+  },
+  {
+   "id": "t-handle-h3-platform",
+   "input": {
+    "body": "ig: amy"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "handle",
+      "start": 4,
+      "end": 7
+     }
+    ],
+    "masked_body": "ig: [contact details removed]"
+   }
+  },
+  {
+   "id": "t-link-wa",
+   "input": {
+    "body": "chat on wa.me/919876543210 ok"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "social_link",
+      "start": 8,
+      "end": 26
+     }
+    ],
+    "masked_body": "chat on [contact details removed] ok"
+   }
+  },
+  {
+   "id": "t-link-insta",
+   "input": {
+    "body": "see instagram.com/amy_88 now"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "social_link",
+      "start": 4,
+      "end": 24
+     }
+    ],
+    "masked_body": "see [contact details removed] now"
+   }
+  },
+  {
+   "id": "t-link-unknown",
+   "input": {
+    "body": "read https://example.org/page ok"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "unknown_link",
+      "start": 5,
+      "end": 29
+     }
+    ],
+    "masked_body": "read [link removed] ok"
+   }
+  },
+  {
+   "id": "t-link-bare",
+   "input": {
+    "body": "go to evil.xyz now"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "unknown_link",
+      "start": 6,
+      "end": 14
+     }
+    ],
+    "masked_body": "go to [link removed] now"
+   }
+  },
+  {
+   "id": "t-link-shortener",
+   "input": {
+    "body": "open https://bit.ly/3xyz ok"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "shortener",
+      "start": 5,
+      "end": 24
+     }
+    ],
+    "masked_body": "open [link removed] ok"
+   }
+  },
+  {
+   "id": "t-suspect-r5",
+   "input": {
+    "body": "ref 1234567890123 end"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone_suspect",
+      "start": 4,
+      "end": 17
+     }
+    ],
+    "masked_body": "ref 1234567890123 end"
+   }
+  },
+  {
+   "id": "t-suspect-h4",
+   "input": {
+    "body": "thanks @teacher7 bye"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "handle_suspect",
+      "start": 7,
+      "end": 16
+     }
+    ],
+    "masked_body": "thanks @teacher7 bye"
+   }
+  },
+  {
+   "id": "t-none-fee-order",
+   "input": {
+    "body": "Class fee is ₹5000, order 12345678"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "Class fee is ₹5000, order 12345678"
+   }
+  },
+  {
+   "id": "t-none-zoom-id",
+   "input": {
+    "body": "Meeting ID: 987 654 3210 passcode 1234"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "Meeting ID: 987 654 3210 passcode 1234"
+   }
+  },
+  {
+   "id": "t-none-rupees",
+   "input": {
+    "body": "Paid Rs 9876543210 ok"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "Paid Rs 9876543210 ok"
+   }
+  },
+  {
+   "id": "t-none-times",
+   "input": {
+    "body": "Class at 10:30 and 11:45 tomorrow"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "Class at 10:30 and 11:45 tomorrow"
+   }
+  },
+  {
+   "id": "t-none-dates",
+   "input": {
+    "body": "Invoice 2026-12-04 and 04/12/2026"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "Invoice 2026-12-04 and 04/12/2026"
+   }
+  },
+  {
+   "id": "t-none-boundary",
+   "input": {
+    "body": "ab9876543210 and x9876543210y"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "ab9876543210 and x9876543210y"
+   }
+  },
+  {
+   "id": "t-none-words",
+   "input": {
+    "body": "I have one or two doubts"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "I have one or two doubts"
+   }
+  },
+  {
+   "id": "t-none-add-me",
+   "input": {
+    "body": "add me tomorrow"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "add me tomorrow"
+   }
+  },
+  {
+   "id": "t-none-mention",
+   "input": {
+    "body": "@user:gracenotes-music.com please join"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "@user:gracenotes-music.com please join"
+   }
+  },
+  {
+   "id": "t-none-puppet",
+   "input": {
+    "body": "@gn_abc123 hello"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "@gn_abc123 hello"
+   }
+  },
+  {
+   "id": "t-none-email",
+   "input": {
+    "body": "email a@b.com"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "email a@b.com"
+   }
+  },
+  {
+   "id": "t-none-zoom-link",
+   "input": {
+    "body": "join https://zoom.us/j/9876543210?pwd=abc"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "join https://zoom.us/j/9876543210?pwd=abc"
+   }
+  },
+  {
+   "id": "t-none-allowed-video",
+   "input": {
+    "body": "https://youtu.be/abc and https://www.youtube.com/watch?v=abc"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "https://youtu.be/abc and https://www.youtube.com/watch?v=abc"
+   }
+  },
+  {
+   "id": "t-none-short-runs",
+   "input": {
+    "body": "room 4321 and code 98765"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "room 4321 and code 98765"
+   }
+  },
+  {
+   "id": "t-none-own-site",
+   "input": {
+    "body": "see https://console.gracenotes-music.com/chat"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "see https://console.gracenotes-music.com/chat"
+   }
+  },
+  {
+   "id": "t-none-currency-dollar",
+   "input": {
+    "body": "Fee is $9876543210 total"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "Fee is $9876543210 total"
+   }
+  },
+  {
+   "id": "t-none-slash-date",
+   "input": {
+    "body": "Due 04/12/2026 or 4-12-26"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "Due 04/12/2026 or 4-12-26"
+   }
+  },
+  {
+   "id": "t-none-matrix-room",
+   "input": {
+    "body": "join #staff:gracenotes-music.com now"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "join #staff:gracenotes-music.com now"
+   }
+  },
+  {
+   "id": "t-none-plain-handleless-at",
+   "input": {
+    "body": "meet @ 5 pm"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "meet @ 5 pm"
+   }
+  },
+  {
+   "id": "t-phone-r1-prefix0091",
+   "input": {
+    "body": "Dial 0091 98765 43210 now"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 21
+     }
+    ],
+    "masked_body": "Dial [contact details removed] now"
+   }
+  },
+  {
+   "id": "t-phone-r1-prefix0",
+   "input": {
+    "body": "Dial 09876543210 now"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 16
+     }
+    ],
+    "masked_body": "Dial [contact details removed] now"
+   }
+  },
+  {
+   "id": "t-phone-r1-dots",
+   "input": {
+    "body": "Use 98765.43210 now"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 4,
+      "end": 15
+     }
+    ],
+    "masked_body": "Use [contact details removed] now"
+   }
+  },
+  {
+   "id": "t-phone-r1-parens-sep",
+   "input": {
+    "body": "Use (98765) 43210 now"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 4,
+      "end": 17
+     }
+    ],
+    "masked_body": "Use [contact details removed] now"
+   }
+  },
+  {
+   "id": "t-phone-r2-double-zero",
+   "input": {
+    "body": "Dial 0044 7911 123456 today"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 21
+     }
+    ],
+    "masked_body": "Dial [contact details removed] today"
+   }
+  },
+  {
+   "id": "t-phone-arabic-indic",
+   "input": {
+    "body": "Call ٩٨٧٦٥٤٣٢١٠ now"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 15
+     }
+    ],
+    "masked_body": "Call [contact details removed] now"
+   }
+  },
+  {
+   "id": "t-phone-bengali",
+   "input": {
+    "body": "ফোন ৯৮৭৬৫৪৩২১০ আছে"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 4,
+      "end": 14
+     }
+    ],
+    "masked_body": "ফোন [contact details removed] আছে"
+   }
+  },
+  {
+   "id": "t-edit-new-body",
+   "input": {
+    "body": "see edit",
+    "new_body": "call 9876543210"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 15,
+      "field": "new_body"
+     }
+    ],
+    "masked_body": "see edit",
+    "masked_new_body": "call [contact details removed]"
+   }
+  },
+  {
+   "id": "t-edit-clean",
+   "input": {
+    "body": "see edit",
+    "new_body": "see you at ten"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "see edit"
+   }
+  },
+  {
+   "id": "t-caption-body",
+   "input": {
+    "body": "ring 9876543210",
+    "filename": "photo.jpg"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 15
+     }
+    ],
+    "masked_body": "ring [contact details removed]"
+   }
+  },
+  {
+   "id": "t-caption-filename",
+   "input": {
+    "body": "9876543210.jpg",
+    "filename": "9876543210.jpg"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 0,
+      "end": 10,
+      "field": "filename"
+     }
+    ],
+    "masked_body": "9876543210.jpg",
+    "masked_filename": "[contact details removed].jpg"
+   }
+  },
+  {
+   "id": "t-caption-camera",
+   "input": {
+    "body": "IMG_20261204_093015.jpg",
+    "filename": "IMG_20261204_093015.jpg"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone_suspect",
+      "start": 4,
+      "end": 19,
+      "field": "filename"
+     }
+    ],
+    "masked_body": "IMG_20261204_093015.jpg"
+   }
+  },
+  {
+   "id": "t-html-hidden-href",
+   "input": {
+    "body": "click here",
+    "formatted_body": "<a href=\"https://evil.example/x\">click here</a>"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "unknown_link",
+      "start": 0,
+      "end": 47,
+      "field": "formatted_body"
+     }
+    ],
+    "masked_body": "click here",
+    "masked_formatted_body": "[link removed]"
+   }
+  },
+  {
+   "id": "t-html-mismatch",
+   "input": {
+    "body": "https://zoom.us/j/123",
+    "formatted_body": "<a href=\"https://evil.example/x\">https://zoom.us/j/123</a>"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "mismatch",
+      "start": 0,
+      "end": 58,
+      "field": "formatted_body"
+     }
+    ],
+    "masked_body": "https://zoom.us/j/123",
+    "masked_formatted_body": "[link removed]"
+   }
+  },
+  {
+   "id": "t-html-img-outside",
+   "input": {
+    "body": "picture",
+    "formatted_body": "<img src=\"https://evil.example/p.png\">"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "unknown_link",
+      "start": 0,
+      "end": 38,
+      "field": "formatted_body"
+     }
+    ],
+    "masked_body": "picture",
+    "masked_formatted_body": "[link removed]"
+   }
+  },
+  {
+   "id": "t-html-img-mxc",
+   "input": {
+    "body": "picture",
+    "formatted_body": "<img src=\"mxc://gracenotes-music.com/abc\">"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "picture"
+   }
+  },
+  {
+   "id": "t-html-anchor-allowed",
+   "input": {
+    "body": "join class",
+    "formatted_body": "<a href=\"https://zoom.us/j/123\">join class</a>"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "join class"
+   }
+  },
+  {
+   "id": "t-html-uppercase",
+   "input": {
+    "body": "click",
+    "formatted_body": "<A HREF=\"https://evil.example/x\">click</A>"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "unknown_link",
+      "start": 0,
+      "end": 42,
+      "field": "formatted_body"
+     }
+    ],
+    "masked_body": "click",
+    "masked_formatted_body": "[link removed]"
+   }
+  },
+  {
+   "id": "t-html-entity-href",
+   "input": {
+    "body": "go",
+    "formatted_body": "<a href=\"https://evil.example/x?a=1&amp;b=2\">go</a>"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "unknown_link",
+      "start": 0,
+      "end": 51,
+      "field": "formatted_body"
+     }
+    ],
+    "masked_body": "go",
+    "masked_formatted_body": "[link removed]"
+   }
+  },
+  {
+   "id": "t-html-nested",
+   "input": {
+    "body": "click",
+    "formatted_body": "<a href=\"https://evil.example/x\"><b>click</b></a>"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "unknown_link",
+      "start": 0,
+      "end": 49,
+      "field": "formatted_body"
+     }
+    ],
+    "masked_body": "click",
+    "masked_formatted_body": "[link removed]"
+   }
+  },
+  {
+   "id": "t-html-social-anchor",
+   "input": {
+    "body": "my page",
+    "formatted_body": "<a href=\"https://instagram.com/amy_88\">my page</a>"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "social_link",
+      "start": 0,
+      "end": 50,
+      "field": "formatted_body"
+     }
+    ],
+    "masked_body": "my page",
+    "masked_formatted_body": "[contact details removed]"
+   }
+  },
+  {
+   "id": "t-trigger-in-window",
+   "input": {
+    "body": "dm me                                   @amy"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "handle",
+      "start": 40,
+      "end": 44
+     }
+    ],
+    "masked_body": "dm me                                   [contact details removed]"
+   }
+  },
+  {
+   "id": "t-trigger-out-window",
+   "input": {
+    "body": "dm me                                    @amy"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "handle_suspect",
+      "start": 41,
+      "end": 45
+     }
+    ],
+    "masked_body": "dm me                                    @amy"
+   }
+  },
+  {
+   "id": "t-trigger-snap-colon",
+   "input": {
+    "body": "snap: @amy.k"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "handle",
+      "start": 6,
+      "end": 12
+     }
+    ],
+    "masked_body": "snap: [contact details removed]"
+   }
+  },
+  {
+   "id": "t-r2-seven-digits",
+   "input": {
+    "body": "call +1234567 now"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "call +1234567 now"
+   }
+  },
+  {
+   "id": "t-r2-eight-digits",
+   "input": {
+    "body": "call +12345678 now"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 14
+     }
+    ],
+    "masked_body": "call [contact details removed] now"
+   }
+  },
+  {
+   "id": "t-r2-fifteen-digits",
+   "input": {
+    "body": "call +123456789012345 now"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 21
+     }
+    ],
+    "masked_body": "call [contact details removed] now"
+   }
+  },
+  {
+   "id": "t-r2-sixteen-digits",
+   "input": {
+    "body": "call +1234567890123456 now"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "call +1234567890123456 now"
+   }
+  },
+  {
+   "id": "t-r3-nanp-contiguous",
+   "input": {
+    "body": "call 5123456789 now"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 15
+     }
+    ],
+    "masked_body": "call [contact details removed] now"
+   }
+  },
+  {
+   "id": "t-r5-ten-digits-start5",
+   "input": {
+    "body": "call 5101234567 now"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone_suspect",
+      "start": 5,
+      "end": 15
+     }
+    ],
+    "masked_body": "call 5101234567 now"
+   }
+  },
+  {
+   "id": "t-r5-nine-digits",
+   "input": {
+    "body": "call 987654321 now"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "call 987654321 now"
+   }
+  },
+  {
+   "id": "t-spelled-seven-tokens",
+   "input": {
+    "body": "one two three four five six seven"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "one two three four five six seven"
+   }
+  },
+  {
+   "id": "t-spelled-eight-three-words",
+   "input": {
+    "body": "9 8 7 6 5 one two three"
+   },
+   "expect": {
+    "findings": [],
+    "masked_body": "9 8 7 6 5 one two three"
+   }
+  },
+  {
+   "id": "t-spelled-eight-four-words",
+   "input": {
+    "body": "9 8 7 6 one two three four"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 0,
+      "end": 26
+     }
+    ],
+    "masked_body": "[contact details removed]"
+   }
+  },
+  {
+   "id": "t-spelled-double",
+   "input": {
+    "body": "double nine eight seven six five four three"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 0,
+      "end": 43
+     }
+    ],
+    "masked_body": "[contact details removed]"
+   }
+  },
+  {
+   "id": "t-spelled-triple",
+   "input": {
+    "body": "triple five two one nine eight seven"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 0,
+      "end": 36
+     }
+    ],
+    "masked_body": "[contact details removed]"
+   }
+  },
+  {
+   "id": "t-spelled-hindi",
+   "input": {
+    "body": "nau aath saat chhe paanch char teen do ek shunya"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 0,
+      "end": 48
+     }
+    ],
+    "masked_body": "[contact details removed]"
+   }
+  },
+  {
+   "id": "t-multi-two-numbers",
+   "input": {
+    "body": "call 9876543210 or 9123456789"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 15
+     },
+     {
+      "kind": "phone",
+      "start": 19,
+      "end": 29
+     }
+    ],
+    "masked_body": "call [contact details removed] or [contact details removed]"
+   }
+  },
+  {
+   "id": "t-multi-number-handle",
+   "input": {
+    "body": "ig: cool.amy 9876543210"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "handle",
+      "start": 4,
+      "end": 12
+     },
+     {
+      "kind": "phone",
+      "start": 13,
+      "end": 23
+     }
+    ],
+    "masked_body": "ig: [contact details removed] [contact details removed]"
+   }
+  },
+  {
+   "id": "t-multi-adjacent-links",
+   "input": {
+    "body": "instagram.com/amy_88 wa.me/919876543210"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "social_link",
+      "start": 0,
+      "end": 20
+     },
+     {
+      "kind": "social_link",
+      "start": 21,
+      "end": 39
+     }
+    ],
+    "masked_body": "[contact details removed] [contact details removed]"
+   }
+  },
+  {
+   "id": "t-multi-link-and-number",
+   "input": {
+    "body": "9876543210 or https://bit.ly/3xyz"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 0,
+      "end": 10
+     },
+     {
+      "kind": "shortener",
+      "start": 14,
+      "end": 33
+     }
+    ],
+    "masked_body": "[contact details removed] or [link removed]"
+   }
+  },
+  {
+   "id": "t-unicode-combining",
+   "input": {
+    "body": "café 9876543210"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 6,
+      "end": 16
+     }
+    ],
+    "masked_body": "café [contact details removed]"
+   }
+  },
+  {
+   "id": "t-unicode-emoji",
+   "input": {
+    "body": "📞 9876543210"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 2,
+      "end": 12
+     }
+    ],
+    "masked_body": "📞 [contact details removed]"
+   }
+  },
+  {
+   "id": "t-unicode-surrogate-pairs",
+   "input": {
+    "body": "😀😀 call 9876543210"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 8,
+      "end": 18
+     }
+    ],
+    "masked_body": "😀😀 call [contact details removed]"
+   }
+  },
+  {
+   "id": "t-unicode-nbsp",
+   "input": {
+    "body": "ring 98765 43210 now"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "phone",
+      "start": 5,
+      "end": 16
+     }
+    ],
+    "masked_body": "ring [contact details removed] now"
+   }
+  },
+  {
+   "id": "t-unicode-handle-after-emoji",
+   "input": {
+    "body": "😀 dm me @amy_k"
+   },
+   "expect": {
+    "findings": [
+     {
+      "kind": "handle",
+      "start": 8,
+      "end": 14
+     }
+    ],
+    "masked_body": "😀 dm me [contact details removed]"
+   }
+  }
+ ],
+ "link_cases": [
+  {
+   "id": "l-zoom",
+   "url": "https://zoom.us/j/123",
+   "expect": "allow"
+  },
+  {
+   "id": "l-zoom-sub",
+   "url": "https://us02web.zoom.us/j/123",
+   "expect": "allow"
+  },
+  {
+   "id": "l-meet",
+   "url": "https://meet.google.com/abc-defg-hij",
+   "expect": "allow"
+  },
+  {
+   "id": "l-drive",
+   "url": "https://drive.google.com/file/d/1/view",
+   "expect": "allow"
+  },
+  {
+   "id": "l-docs",
+   "url": "https://docs.google.com/document/d/1",
+   "expect": "allow"
+  },
+  {
+   "id": "l-yt-watch",
+   "url": "https://www.youtube.com/watch?v=abc",
+   "expect": "allow"
+  },
+  {
+   "id": "l-yt-handle",
+   "url": "https://www.youtube.com/@creator",
+   "expect": "block_social"
+  },
+  {
+   "id": "l-yt-short",
+   "url": "https://youtu.be/abc",
+   "expect": "allow"
+  },
+  {
+   "id": "l-own",
+   "url": "https://console.gracenotes-music.com/chat",
+   "expect": "allow"
+  },
+  {
+   "id": "l-own-lookalike",
+   "url": "https://gracenotes-music.com.evil.example/",
+   "expect": "block_unknown"
+  },
+  {
+   "id": "l-wa",
+   "url": "https://wa.me/919876543210",
+   "expect": "block_social"
+  },
+  {
+   "id": "l-insta",
+   "url": "https://www.instagram.com/amy_88",
+   "expect": "block_social"
+  },
+  {
+   "id": "l-bitly",
+   "url": "https://bit.ly/3xyz",
+   "expect": "block_shortener"
+  },
+  {
+   "id": "l-ip",
+   "url": "http://203.0.113.9/x",
+   "expect": "block_host_form"
+  },
+  {
+   "id": "l-port",
+   "url": "https://example.org:8443/",
+   "expect": "block_host_form"
+  },
+  {
+   "id": "l-userinfo",
+   "url": "https://zoom.us@evil.example/",
+   "expect": "block_host_form"
+  },
+  {
+   "id": "l-punycode",
+   "url": "https://xn--zoom-xyz.example/",
+   "expect": "block_host_form"
+  },
+  {
+   "id": "l-js",
+   "url": "javascript:alert(1)",
+   "expect": "block_scheme"
+  },
+  {
+   "id": "l-data",
+   "url": "data:text/html,x",
+   "expect": "block_scheme"
+  },
+  {
+   "id": "l-file",
+   "url": "file:///etc/passwd",
+   "expect": "block_scheme"
+  },
+  {
+   "id": "l-mismatch",
+   "url": "https://evil.example/x",
+   "visible_text": "https://zoom.us/j/123",
+   "expect": "block_mismatch"
+  },
+  {
+   "id": "l-feed-exact",
+   "url": "https://zoom.us/j/evil",
+   "expect": "block_feed"
+  },
+  {
+   "id": "l-feed-host",
+   "url": "https://bad.example/x",
+   "expect": "block_feed"
+  },
+  {
+   "id": "l-unknown",
+   "url": "https://example.org/page",
+   "expect": "block_unknown"
+  },
+  {
+   "id": "l-case",
+   "url": "HTTPS://ZOOM.US/j/123",
+   "expect": "allow"
+  },
+  {
+   "id": "l-trailing-dot",
+   "url": "https://zoom.us./j/1",
+   "expect": "allow"
+  },
+  {
+   "id": "l-matrix-to",
+   "url": "https://matrix.to/#/@a:gracenotes-music.com",
+   "expect": "block_unknown"
+  },
+  {
+   "id": "l-discord-invite",
+   "url": "https://discord.com/invite/abc",
+   "expect": "block_social"
+  },
+  {
+   "id": "l-port-default",
+   "url": "https://zoom.us:443/j/1",
+   "expect": "allow"
+  }
+ ]
+}
