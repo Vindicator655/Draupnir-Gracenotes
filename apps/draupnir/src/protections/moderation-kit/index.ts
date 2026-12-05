@@ -79,15 +79,31 @@ export function detect(
         raw.length > MAX_FIELD_LENGTH ? raw.slice(0, MAX_FIELD_LENGTH) : raw;
       truncated = truncated || text.length < raw.length;
       hooks?.beforeRules?.(field);
-      let found: Finding[];
+      let every: Finding[];
       if (field.endsWith("formatted_body")) {
         const scanned = scanFormatted(text, field, settings, ctx);
         parseFailed = parseFailed || scanned.parseFailed;
-        found = resolve(scanned.findings);
+        every = scanned.findings;
       } else {
-        found = resolve(scanText(text, field, settings, ctx));
+        every = scanText(text, field, settings, ctx);
       }
-      masked[field] = mask(raw, found, settings);
+      // Reported findings keep the one-per-range rule; masking uses all of them.
+      const found = resolve(every);
+      if (texts.overCap?.includes(field) === true) {
+        // Only the first part was judged. Treat the whole field as a finding
+        // (a link-kind one, the placeholder replaces all of it) rather than
+        // let unjudged text through.
+        const whole: Finding = {
+          kind: "unknown_link",
+          start: 0,
+          end: Array.from(raw).length,
+          field,
+        };
+        found.length = 0;
+        found.push(whole);
+        every.push(whole);
+      }
+      masked[field] = safeMask(raw, every, field, settings, ctx);
       findings.push(...found);
     }
     // new_body equal to new_filename is scanned once, as the filename; the body
@@ -233,24 +249,64 @@ function resolve(findings: Finding[]): Finding[] {
   return out;
 }
 
+const isMasked = (f: Finding, settings: DetectSettings): boolean =>
+  !(
+    f.kind === "handle_suspect" ||
+    (f.kind === "phone_suspect" && !settings.strictNumbers)
+  );
+
+const placeholderFor = (kind: FindingKind, settings: DetectSettings): string =>
+  CONTACT_KINDS.includes(kind) || kind === "phone_suspect"
+    ? (settings.contactPlaceholder ?? kit.contact_placeholder)
+    : (settings.linkPlaceholder ?? kit.link_placeholder);
+
+/**
+ * Masks the findings. Findings that overlap, even partly, are one range, so no
+ * tail of a number is left behind. The result is judged again; if anything that
+ * would be masked is still found, the whole field is replaced by a placeholder.
+ */
+function safeMask(
+  text: string,
+  findings: Finding[],
+  field: Field,
+  settings: DetectSettings,
+  ctx: JudgeContext
+): string {
+  const masked = mask(text, findings, settings);
+  if (field.endsWith("formatted_body") || masked === text) {
+    return masked;
+  }
+  const again = scanText(masked, field, settings, ctx).filter((f) =>
+    isMasked(f, settings)
+  );
+  if (again.length === 0) {
+    return masked;
+  }
+  return settings.contactPlaceholder ?? kit.contact_placeholder;
+}
+
 function mask(
   text: string,
   findings: Finding[],
   settings: DetectSettings
 ): string {
   const chars = Array.from(text);
-  for (const f of [...findings].reverse()) {
-    if (
-      f.kind === "handle_suspect" ||
-      (f.kind === "phone_suspect" && !settings.strictNumbers)
-    ) {
-      continue;
+  const ranges: { start: number; end: number; kind: FindingKind }[] = [];
+  for (const f of [...findings]
+    .filter((x) => isMasked(x, settings))
+    .sort((a, b) => a.start - b.start || b.end - a.end)) {
+    const last = ranges[ranges.length - 1];
+    if (last !== undefined && f.start < last.end) {
+      last.end = Math.max(last.end, f.end);
+      if (CONTACT_KINDS.includes(f.kind)) {
+        last.kind = f.kind; // a contact detail anywhere in the range wins
+      }
+    } else {
+      ranges.push({ start: f.start, end: f.end, kind: f.kind });
     }
-    const placeholder =
-      CONTACT_KINDS.includes(f.kind) || f.kind === "phone_suspect"
-        ? (settings.contactPlaceholder ?? kit.contact_placeholder)
-        : (settings.linkPlaceholder ?? kit.link_placeholder);
-    chars.splice(f.start, f.end - f.start, placeholder);
+  }
+  for (const r of ranges.reverse()) {
+    chars.splice(r.start, r.end - r.start, placeholderFor(r.kind, settings));
   }
   return chars.join("");
 }

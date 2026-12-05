@@ -203,4 +203,21 @@ describe("ModerationFailClosedTest", function () {
       expect(r.kinds).toContain("phone");
     });
   });
+  describe("H2. overlapping spans never leave digits visible", function () {
+    it("a link and a phone that partly overlap are masked as one range", function () {
+      const r = detect(
+        buildExtracted({ body: "wa.me/+91 98765 43210 ok" }),
+        settings
+      );
+      expect(r.masked.body).not.toMatch(/\d/);
+      expect(r.masked.body).toContain("ok");
+    });
+    it("if the masked text is still detected, the whole field is masked", function () {
+      const r = detect(buildExtracted({ body: "call 9876543210 now" }), {
+        ...settings,
+        contactPlaceholder: "call 9876543210",
+      });
+      expect(r.masked.body).toBe("call 9876543210");
+    });
+  });
 });

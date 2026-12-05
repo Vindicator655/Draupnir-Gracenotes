@@ -21,6 +21,8 @@ export type Extracted = {
   /** Fields that are present but must not be scanned (the same text as another field). */
   skip: Field[];
   truncated: boolean;
+  /** Fields cut at the size cap: the rest of the text was never judged. */
+  overCap?: Field[];
 };
 
 export type Anchor = {
@@ -58,6 +60,7 @@ export function buildExtracted(
   const fields: Partial<Record<Field, string>> = {};
   let budget = MAX_TOTAL_LENGTH;
   let truncated = false;
+  const overCap: Field[] = [];
   for (const field of ORDER) {
     const text = input[field];
     if (text === undefined) {
@@ -68,6 +71,9 @@ export function buildExtracted(
       kept = kept.slice(0, -1);
     }
     truncated = truncated || kept.length < text.length;
+    if (kept.length < text.length) {
+      overCap.push(field);
+    }
     budget -= kept.length;
     fields[field] = kept;
   }
@@ -81,7 +87,7 @@ export function buildExtracted(
   ) {
     skip.push("new_body");
   }
-  return { fields, skip, truncated };
+  return { fields, skip, truncated, overCap };
 }
 
 /** Reads only m.room.message events, skipping any erroneous mixin. */
