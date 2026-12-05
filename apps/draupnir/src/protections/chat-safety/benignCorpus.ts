@@ -41,6 +41,7 @@ export const BENIGN_CORPUS: readonly string[] = [
   "lesson 7 covers the minor scale",
   "we have 2 slots on Saturday",
   "good morning everyone",
+  "the front desk extension 2045 is always staffed",
   "the hall is booked for the annual day",
   "page 3, line 4, bar 8 please",
   "tempo is 90 bpm for the first verse",
