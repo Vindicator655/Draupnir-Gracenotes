@@ -61,6 +61,25 @@ export type ModerationRuntime = {
 /** Notice times per room, shared by both protections through their shared handled set. */
 const noticeTimes = new WeakMap<HandledEvents, Map<string, number[]>>();
 
+const pendingBy = new WeakMap<HandledEvents, Set<Promise<unknown>>>();
+const track = (key: HandledEvents, work: Promise<unknown>): void => {
+  let set = pendingBy.get(key);
+  if (set === undefined) {
+    set = new Set();
+    pendingBy.set(key, set);
+  }
+  const mine = set;
+  mine.add(work);
+  void work.finally(() => mine.delete(work));
+};
+/** Resolves when every notice and hit line started for this shared set has finished (tests). */
+export async function settleModeration(key: HandledEvents): Promise<void> {
+  const set = pendingBy.get(key);
+  while (set !== undefined && set.size > 0) {
+    await Promise.all([...set]);
+  }
+}
+
 const REMOVE_REASON = "Contact details or a link were in this message";
 
 /**
@@ -122,8 +141,16 @@ export class ModerationHandler {
       await rt.hitLog.record({ ...hit, mode, failed: true });
       return result;
     }
-    await this.notify(roomID, event, judgement, mode);
-    await rt.hitLog.record({ ...hit, mode });
+    // The notices and the management-room line are not awaited: a slow or
+    // rate-limited send must not hold up the next message. Both are bounded by
+    // the throttles and neither can throw.
+    track(
+      rt.handled,
+      this.notify(roomID, event, judgement, mode)
+        .catch(() => undefined)
+        .then(() => rt.hitLog.record({ ...hit, mode }))
+        .catch(() => undefined)
+    );
     return Ok(undefined);
   }
 

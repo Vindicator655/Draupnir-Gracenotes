@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import expect from "expect";
+import { settleModeration } from "../../../src/protections/moderation/ModerationHandler";
 import { Value } from "@sinclair/typebox/value";
 import {
   OwnLifetime,
@@ -37,7 +38,7 @@ function build(
     ...Value.Create(ContactInfoRedactionSettings),
     ...overrides,
   };
-  return new ContactInfoRedaction(
+  const protection = new ContactInfoRedaction(
     createMock<ContactInfoRedactionDescription>(),
     createMock<OwnLifetime<Protection<ContactInfoRedactionDescription>>>(),
     { eventConsequences: rec.consequences },
@@ -53,6 +54,14 @@ function build(
       now,
     }
   );
+  // the notices and hit lines run after the redaction: wait for them
+  const handle = protection.handleEvent.bind(protection);
+  protection.handleEvent = async (event) => {
+    const result = await handle(event);
+    await settleModeration(rec.handled);
+    return result;
+  };
+  return protection;
 }
 
 const PHONE = { body: "call 9876543210" };

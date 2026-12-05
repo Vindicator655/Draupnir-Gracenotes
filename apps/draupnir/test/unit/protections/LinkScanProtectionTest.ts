@@ -6,6 +6,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import expect from "expect";
+import { settleModeration } from "../../../src/protections/moderation/ModerationHandler";
 import { Value } from "@sinclair/typebox/value";
 import {
   OwnLifetime,
@@ -28,7 +29,7 @@ function build(
   hooks?: { beforeRules?: () => void },
   openFeed?: (file: string) => FeedLookup & { refresh(): void }
 ): LinkScanProtection {
-  return new LinkScanProtection(
+  const protection = new LinkScanProtection(
     createMock<LinkScanProtectionDescription>(),
     createMock<OwnLifetime<Protection<LinkScanProtectionDescription>>>(),
     { eventConsequences: rec.consequences },
@@ -44,6 +45,14 @@ function build(
       openFeed,
     }
   );
+  // the notices and hit lines run after the redaction: wait for them
+  const handle = protection.handleEvent.bind(protection);
+  protection.handleEvent = async (event) => {
+    const result = await handle(event);
+    await settleModeration(rec.handled);
+    return result;
+  };
+  return protection;
 }
 
 const LINK = { body: "read https://example.org/page ok" };
