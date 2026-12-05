@@ -23,13 +23,12 @@ const compose = (): any => parse(read("docker-compose.build.yml"));
 const service = (): any => compose().services.draupnir;
 
 describe("DeployFilesTest", function () {
-  it("compose has no ports and no labels and no coolify network", function () {
+  it("compose has no ports, and joins the external coolify network so it can reach messenger-api by name", function () {
     const s = service();
     expect(s.ports).toBeUndefined();
-    expect(s.labels).toBeUndefined();
-    expect(s.networks).toBeUndefined();
-    expect(compose().networks).toBeUndefined();
-    expect(read("docker-compose.build.yml")).not.toMatch(/coolify|traefik/i);
+    expect(s.labels).toEqual(["traefik.docker.network=coolify"]);
+    expect(s.networks).toEqual(["coolify"]);
+    expect(compose().networks).toEqual({ coolify: { external: true } });
   });
   it("mem_limit and memswap_limit are 384m", function () {
     expect(service().mem_limit).toBe("384m");

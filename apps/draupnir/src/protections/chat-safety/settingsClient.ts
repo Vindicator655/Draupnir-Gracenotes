@@ -47,12 +47,11 @@ function internalHost(hostname: string): boolean {
       a === 127 ||
       a === 10 ||
       (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 169 && b === 254)
-    );
+      (a === 192 && b === 168)
+    ); // link-local 169.254.x (cloud metadata) is not internal
   }
   if (net.isIPv6(h)) {
-    return h === "::1" || /^f[cd]/.test(h) || h.startsWith("fe80:");
+    return h === "::1" || /^f[cd]/.test(h);
   }
   return !h.includes(".") || h.endsWith(".internal") || h.endsWith(".local");
 }
@@ -89,6 +88,14 @@ export function readChatSafetyEnv(
     return null;
   }
   const word = (env["MODERATION_BOT_MODE"] ?? "").trim().toLowerCase();
+  const known = (DRAUPNIR_MODES as readonly string[]).includes(word);
+  if (!known) {
+    warn(
+      word === ""
+        ? "chat safety: MODERATION_BOT_MODE is blank, so the bot is off by the deploy setting and judges nothing until it is set to report or redact"
+        : "chat safety: MODERATION_BOT_MODE is not off, report or redact, so the bot is off by the deploy setting and judges nothing"
+    );
+  }
   const config = {
     url: url.replace(/\/+$/, ""),
     deployMode: (DRAUPNIR_MODES as readonly string[]).includes(word)

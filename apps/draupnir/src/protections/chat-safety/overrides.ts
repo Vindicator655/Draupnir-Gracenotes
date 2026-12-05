@@ -19,6 +19,7 @@ import { compiledFor } from "../moderation-kit/compiled";
 import { detect } from "../moderation-kit";
 import { buildExtracted } from "../moderation-kit/extract";
 import { DEFAULT_DETECT_SETTINGS, Kit } from "../moderation-kit/types";
+import { isStoplisted } from "./trigger-stoplist";
 import { checkKit, VectorFile } from "./vectorCheck";
 
 export const DRAUPNIR_MODES = ["off", "report", "redact"] as const;
@@ -27,6 +28,8 @@ export type DraupnirMode = (typeof DRAUPNIR_MODES)[number];
 export const MAX_ENTRIES = 500;
 export const MAX_PER_KIND = 100;
 export const MAX_TRIGGERS = 200;
+/** One hostile body must not be able to pin the version above every later publish. */
+export const MAX_VERSION = 2 ** 31 - 1;
 
 const HOST = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const TRIGGER = /^[a-z0-9 .]{2,30}$/;
@@ -79,7 +82,12 @@ function parse(body: unknown): Parsed | null {
   }
   const b = body as Record<string, unknown>;
   const v = b["version"];
-  if (typeof v !== "number" || !Number.isInteger(v) || v < 1) {
+  if (
+    typeof v !== "number" ||
+    !Number.isInteger(v) ||
+    v < 1 ||
+    v > MAX_VERSION
+  ) {
     return null;
   }
   const modes = b["modes"];
@@ -111,6 +119,19 @@ function parse(body: unknown): Parsed | null {
       return null; // over any cap the whole ruleset is rejected, never trimmed
     }
   }
+  for (const e of entries as unknown[]) {
+    const t =
+      typeof e === "object" && e !== null && !Array.isArray(e)
+        ? (e as Entry)
+        : null;
+    if (
+      t?.kind === "blocked_handle_trigger" &&
+      typeof t.value === "string" &&
+      isStoplisted(t.value)
+    ) {
+      return null; // a common word as a trigger would redact ordinary chat: the whole ruleset is rejected
+    }
+  }
   return {
     version: v,
     mode: mode as DraupnirMode,
@@ -132,7 +153,7 @@ function host(v: unknown): string | null {
 }
 
 function text(v: string, cap: number): string | null {
-  return v.length <= cap && !CONTROL.test(v) && !/[<>]/.test(v) ? v : null;
+  return v.length <= cap && !CONTROL.test(v) && !/[<>@]/.test(v) ? v : null;
 }
 
 /** A new Kit: the base rules plus the entries. The base is never edited. */

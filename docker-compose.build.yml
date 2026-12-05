@@ -4,8 +4,10 @@
 
 # The deploy tool reads this file from the repo root. The resource tracks main, so
 # pulling upstream into main is a deploy: do it deliberately.
-# No ports, no labels, no shared proxy network: the bot only dials out to the
-# homeserver. network: host on the build lets the dependency install reach
+# No ports. The bot only dials out (homeserver, and messenger-api by container
+# name for the chat safety settings), so it joins the external coolify network;
+# the label tells the proxy which network to use if it ever inspects it.
+# network: host on the build lets the dependency install reach
 # the registry.
 services:
   draupnir:
@@ -14,6 +16,10 @@ services:
       context: .
       dockerfile: Dockerfile.gracenotes
       network: host
+    networks:
+      - coolify
+    labels:
+      - traefik.docker.network=coolify
     command: ["bot"]
     restart: unless-stopped
     mem_limit: 384m
@@ -50,6 +56,10 @@ services:
       timeout: 5s
       retries: 3
       start_period: 180s
+
+networks:
+  coolify:
+    external: true
 
 volumes:
   draupnir-data:

@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+import { BENIGN_CORPUS } from "./benignCorpus";
 import { detect } from "../moderation-kit";
 import { buildExtracted } from "../moderation-kit/extract";
 import { judgeUrl } from "../moderation-kit/links";
@@ -89,6 +90,16 @@ export function checkKit(kit: Kit, vectors: VectorFile): string | null {
         .findings.length > 0
     ) {
       return "allow-list";
+    }
+    for (const line of BENIGN_CORPUS) {
+      if (
+        detect(buildExtracted({ body: line }), {
+          ...DEFAULT_DETECT_SETTINGS,
+          kit,
+        }).findings.length > 0
+      ) {
+        return "benign corpus"; // ordinary chat must stay clean whatever was published
+      }
     }
     return null;
   } catch {

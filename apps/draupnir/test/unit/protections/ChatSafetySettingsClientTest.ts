@@ -188,6 +188,27 @@ describe("ChatSafetySettingsClientTest", function () {
         expect(good(u)).toBeNull();
       }
     });
+    it("warns once, in plain words, when the deploy mode is blank or unknown (the bot is then off)", function () {
+      const base = {
+        MODERATION_SETTINGS_URL: "http://messenger-api:4004",
+        MODERATION_SETTINGS_SECRET: SECRET,
+      };
+      const lines: string[] = [];
+      readChatSafetyEnv(base, (m) => lines.push(m));
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain("off by the deploy setting");
+      expect(lines[0]).not.toContain(SECRET);
+      lines.length = 0;
+      readChatSafetyEnv({ ...base, MODERATION_BOT_MODE: "refuse" }, (m) =>
+        lines.push(m)
+      );
+      expect(lines).toHaveLength(1);
+      lines.length = 0;
+      readChatSafetyEnv({ ...base, MODERATION_BOT_MODE: "report" }, (m) =>
+        lines.push(m)
+      );
+      expect(lines).toEqual([]);
+    });
     it("a blank or unknown deploy mode is off; the secret is never in the result's printed form", function () {
       const base = {
         MODERATION_SETTINGS_URL: "http://messenger-api:4004",

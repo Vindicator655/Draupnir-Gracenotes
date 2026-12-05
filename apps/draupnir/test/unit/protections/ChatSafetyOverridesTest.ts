@@ -22,6 +22,8 @@ import {
   effectiveMode,
 } from "../../../src/protections/chat-safety/overrides";
 import { checkKit } from "../../../src/protections/chat-safety/vectorCheck";
+import { TRIGGER_STOPLIST } from "../../../src/protections/chat-safety/trigger-stoplist";
+import { BENIGN_CORPUS } from "../../../src/protections/chat-safety/benignCorpus";
 import { loadVectors } from "./moderation-kit-fixtures";
 
 const DIR = path.join(__dirname, "chat-safety-fixtures");
@@ -286,6 +288,104 @@ describe("ChatSafetyOverridesTest", function () {
     it("a kit that no longer passes is named by case, not by text", function () {
       const broken = { ...builtIn, allow_hosts: [] };
       expect(checkKit(broken, vectors)).not.toBeNull();
+    });
+  });
+
+  describe("M1: common words cannot be triggers, and ordinary chat stays clean", function () {
+    it("the stoplist in the code is the plain-text file, one word per line", function () {
+      const file = fs
+        .readFileSync(
+          path.join(
+            __dirname,
+            "../../../src/protections/chat-safety/trigger-stoplist.txt"
+          ),
+          "utf8"
+        )
+        .split("\n")
+        .map((l) => l.trim())
+        .filter((l) => l !== "" && !l.startsWith("#"));
+      expect([...TRIGGER_STOPLIST]).toEqual(file);
+      for (const w of [
+        "room",
+        "grade",
+        "class",
+        "lesson",
+        "page",
+        "track",
+        "batch",
+        "level",
+        "unit",
+        "term",
+        "week",
+        "day",
+        "number",
+        "no",
+        "id",
+        "order",
+        "ref",
+      ]) {
+        expect(file).toContain(w);
+      }
+    });
+    it("a stoplisted trigger, alone or made only of stoplisted words, rejects the whole ruleset", function () {
+      for (const t of ["room", "Grade", "my class", "at room"]) {
+        expect(
+          buildLive(
+            builtIn,
+            vectors,
+            doc([
+              ["blocked_handle_trigger", t],
+              ["blocked_host", "example.org"],
+            ])
+          )
+        ).toBeNull();
+      }
+      expect(
+        buildLive(
+          builtIn,
+          vectors,
+          doc([["blocked_handle_trigger", "hit me up"]])
+        )
+      ).not.toBeNull();
+    });
+    it("the benign corpus gives zero findings on the built-in kit", function () {
+      expect(BENIGN_CORPUS.length).toBeGreaterThan(30);
+      for (const line of BENIGN_CORPUS) {
+        const r = detect(buildExtracted({ body: line }), {
+          ...DEFAULT_DETECT_SETTINGS,
+        });
+        expect([line, r.findings]).toEqual([line, []]);
+      }
+      expect(checkKit(builtIn, vectors)).toBeNull();
+    });
+    it("a merged kit that fires on the corpus fails the on-load check", function () {
+      const bad = structuredClone(builtIn);
+      bad.triggers.push("lesson");
+      expect(checkKit(bad, vectors)).toBe("benign corpus");
+    });
+  });
+
+  describe("hardening", function () {
+    it("a version above 2^31-1 is rejected, 2^31-1 is accepted", function () {
+      expect(
+        buildLive(builtIn, vectors, doc([], "report", 2 ** 31))
+      ).toBeNull();
+      expect(buildLive(builtIn, vectors, doc([], "report", 1e300))).toBeNull();
+      expect(
+        buildLive(builtIn, vectors, doc([], "report", 2 ** 31 - 1))
+      ).not.toBeNull();
+    });
+    it("a placeholder with an @ (a mention) is dropped", function () {
+      const live = buildLive(
+        builtIn,
+        vectors,
+        doc([
+          ["contact_placeholder", "[ping @room]"],
+          ["link_placeholder", "@all gone"],
+        ])
+      );
+      expect(live?.kit.contact_placeholder).toBe(builtIn.contact_placeholder);
+      expect(live?.kit.link_placeholder).toBe(builtIn.link_placeholder);
     });
   });
 });
